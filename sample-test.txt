@@ -1,0 +1,42 @@
+TEST: Sample: cells and energy
+
+Q1 [MC] [1 point]
+Which organelle makes most of the ATP in an animal cell?
+A) Ribosome
+B) Golgi apparatus
+C) Lysosome
+D) Mitochondrion
+E) Smooth endoplasmic reticulum
+ANSWER: D
+EXPLANATION: The electron transport chain on the inner mitochondrial membrane produces most of the cell's ATP.
+
+Q2 [MC] [1 point]
+A red blood cell is placed in pure water. What happens?
+A) Water leaves and the cell shrinks
+B) Water enters and the cell swells and may burst
+C) Salt enters by active transport
+D) Nothing, because the membrane blocks water
+E) The cell builds a wall
+ANSWER: B
+EXPLANATION: Pure water is hypotonic to the cell, so water moves in by osmosis, and an animal cell has no wall to resist the pressure.
+
+Q3 [MC] [1 point]
+Where does glycolysis take place?
+A) Cytoplasm
+B) Mitochondrial matrix
+C) Inner mitochondrial membrane
+D) Nucleus
+E) Chloroplast stroma
+ANSWER: A
+EXPLANATION: Glycolysis happens in the cytoplasm and does not need oxygen.
+
+Q4 [SHORT] [3 points]
+Explain why an enzyme stops working well when it is heated far above its best temperature.
+ANSWER: High heat breaks the weak bonds that hold the enzyme's folded shape, so it denatures. The active site changes shape, so the substrate no longer fits and the reaction slows or stops.
+RUBRIC:
+- 1 point: says the enzyme denatures or loses its shape
+- 1 point: says the active site changes
+- 1 point: says the substrate can no longer bind, so the reaction slows
+EXPLANATION: Enzyme function depends on the shape of the active site.
+
+END: 4
