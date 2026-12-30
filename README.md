@@ -6,6 +6,7 @@ A one-file web app (`index.html`) for making, taking and grading practice tests.
 - **Edit** any question, answer, rubric or point value.
 - **Take it** on a bubble answer sheet with choices A to E.
 - **Grade it.** Multiple choice is scored at once. Short answers are graded by Claude on your own subscription, by ChatGPT on your own plan through the connector below, by ChatGPT or Gemini through copy and paste, or by you.
+- **Study plan.** Every question has a topic. The plan shows which topics are known, almost there, weak or not tested yet, and builds the next test from that: mostly weak spots, then gaps, then a re-check of what you know.
 - **Retake** the whole test or only the questions you missed.
 
 ## Running it
@@ -51,6 +52,7 @@ D) choice
 E) choice
 ANSWER: C
 EXPLANATION: Why that is right
+TOPIC: Short topic name
 
 Q2 [SHORT] [3 points]
 Question text
@@ -58,6 +60,7 @@ ANSWER: The model answer
 RUBRIC:
 - 1 point: what earns it
 EXPLANATION: Optional
+TOPIC: Short topic name
 
 END: 2
 ```

@@ -9,6 +9,7 @@ D) Mitochondrion
 E) Smooth endoplasmic reticulum
 ANSWER: D
 EXPLANATION: The electron transport chain on the inner mitochondrial membrane produces most of the cell's ATP.
+TOPIC: Cell respiration
 
 Q2 [MC] [1 point]
 A red blood cell is placed in pure water. What happens?
@@ -19,6 +20,7 @@ D) Nothing, because the membrane blocks water
 E) The cell builds a wall
 ANSWER: B
 EXPLANATION: Pure water is hypotonic to the cell, so water moves in by osmosis, and an animal cell has no wall to resist the pressure.
+TOPIC: Osmosis
 
 Q3 [MC] [1 point]
 Where does glycolysis take place?
@@ -29,6 +31,7 @@ D) Nucleus
 E) Chloroplast stroma
 ANSWER: A
 EXPLANATION: Glycolysis happens in the cytoplasm and does not need oxygen.
+TOPIC: Cell respiration
 
 Q4 [SHORT] [3 points]
 Explain why an enzyme stops working well when it is heated far above its best temperature.
@@ -38,5 +41,6 @@ RUBRIC:
 - 1 point: says the active site changes
 - 1 point: says the substrate can no longer bind, so the reaction slows
 EXPLANATION: Enzyme function depends on the shape of the active site.
+TOPIC: Enzymes
 
 END: 4
