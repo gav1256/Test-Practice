@@ -1,37 +1,35 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Practice test grader</title>
-<meta name="claude:search" content="A practice test and quiz app for studying. Claude writes a test from uploaded study files, or it gives you a prompt for Gemini and loads the test file Gemini makes. It lets you edit questions, take the test on a red bubble answer sheet like a Scantron form, and grades it. Multiple choice (A to E) is scored at once; short answers are graded by Claude, or by ChatGPT or Gemini through copy and paste. Keeps past scores and retakes missed questions.">
+<meta name="claude:search" content="A practice test and quiz app for studying. Claude writes a test from uploaded study files, or it gives you a prompt for Gemini and loads the test file Gemini makes. It lets you edit questions, take the test on a bubble answer sheet like a Scantron form, on calm white paper with black ink and soft blue, and grades it. Multiple choice (A to E) is scored at once; short answers are graded by Claude, or by ChatGPT or Gemini through copy and paste. Keeps past scores and retakes missed questions.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1114);--ink:light-dark(#26222b,#f7ecee);--soft:light-dark(#66585f,#c9b3b8);--pink:light-dark(#fdebed,#2b1a1f);--line:light-dark(#eeb4bd,#5c343d);--red:light-dark(#b92c47,#ff93a5);--band:light-dark(#b92c47,#74202f);--fill:light-dark(#34323a,#f7ecee);--onfill:light-dark(#fff,#1a1114);--pencil:#ffc52e;--ok:light-dark(#17663f,#7fd6a5)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{--bg:#fdfdfb;--ink:#1f2429;--soft:#59636c;--pink:#eff4f7;--line:#cbd7df;--red:#2c5d80;--band:#fdfdfb;--fill:#1f2429;--onfill:#fff;--pencil:#2c5d80;--ok:#2b6650;--bad:#94483b}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:76px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,"Segoe UI",sans-serif;overflow-x:clip}
+body{margin:0;color-scheme:light;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,"Segoe UI",sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,"Arial Narrow",sans-serif;line-height:1.08;margin:0}
 h1{font-size:clamp(32px,5vw,46px)}h2{font-size:27px}h3{font-size:20px}
 p{margin:0;max-width:68ch}a{color:var(--red)}
 .w{max-width:1120px;margin:0 auto;padding-inline:max(16px,3vw)}
-.top{background:var(--band);color:#fff;position:sticky;top:0;z-index:5}
+.top{background:var(--band);border-bottom:1.5px solid var(--ink);position:sticky;top:0;z-index:5}
 .top .w{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;min-height:56px}
 .top b{font:700 19px "Barlow Semi Condensed",Barlow,sans-serif;margin-right:auto}
-.top button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:#fff;padding:0 4px}
+.top button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--ink);padding:0 4px}
 .top button[aria-current=page]{border-color:var(--pencil)}
 button,.btn{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 16px;border-radius:6px;border:1.5px solid var(--red);background:transparent;color:var(--red);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
-button.go,.btn.go{background:var(--pencil);border-color:var(--pencil);color:#26222b}
+button.go,.btn.go{background:var(--pencil);border-color:var(--pencil);color:#fff}
 button.q{border-color:transparent;padding-inline:10px}
 button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid var(--pencil);outline-offset:2px}
-.top :focus-visible{outline-color:#fff}
 input,textarea,select{font:16px/1.45 Barlow,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:6px;padding:9px 11px;width:100%;min-height:44px}
 textarea{resize:vertical;min-height:76px;field-sizing:content;max-height:60vh}
 label{font-weight:600;display:grid;gap:4px}
 input[type=radio],input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--red);flex:none;margin:0}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .stackv{display:grid;gap:16px;align-content:start}
-.soft{color:var(--soft)}.err{color:var(--red);font-weight:600}
+.soft{color:var(--soft)}.err{color:var(--bad);font-weight:600}
 .sec{padding-block:clamp(26px,4vw,48px)}
 .pinkb{background:var(--pink)}
 .hero{background:var(--pink);overflow:hidden}
@@ -54,7 +52,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font:14px/1.5 ui-monosp
 .sheet{position:sticky;top:72px;max-height:calc(100vh - 88px);overflow:auto;background:var(--pink);border-left:10px solid;border-image:repeating-linear-gradient(var(--fill) 0 6px,transparent 6px 26px) 10;padding:12px 10px 12px 14px}
 .srow{display:grid;grid-template-columns:30px 1fr;align-items:center;min-height:30px;border-bottom:1px solid var(--line);font-weight:600}
 .srow a{color:var(--ink);text-decoration:none;min-height:28px;display:flex;align-items:center}
-.srow.flag a{background:var(--pencil);color:#26222b;border-radius:4px;justify-content:center}
+.srow.flag a{background:var(--pencil);color:#fff;border-radius:4px;justify-content:center}
 .bubs{display:flex;gap:4px}
 .bub{width:26px;height:26px;border-radius:50%;border:1.5px solid var(--red);display:grid;place-items:center;font:600 13px Barlow,sans-serif;color:var(--red);flex:none}
 .bub.on{background:var(--fill);border-color:var(--fill);color:var(--onfill)}
@@ -344,7 +342,7 @@ const go=(v,id='')=>{U.view=v;U.id=id;keepUI();render();scrollTo({top:0,behavior
 const attempts=id=>Object.values(A).filter(a=>a.testId===id).sort((a,b)=>b.finished-a.finished);
 /* ---------- views ---------- */
 const art=(()=>{let s='';const on=[3,1,0,4,2,1];for(let r=0;r<6;r++){const y=26+r*44;s+=`<rect x="0" y="${y-6}" width="20" height="12" fill="var(--fill)"/><text x="52" y="${y+6}" font-size="18" font-weight="700" text-anchor="middle" fill="var(--ink)">${r+1}</text>`;for(let c=0;c<5;c++){const x=98+c*58,f=on[r]===c;s+=`<circle cx="${x}" cy="${y}" r="17" fill="${f?'var(--fill)':'var(--bg)'}" stroke="${f?'var(--fill)':'var(--red)'}" stroke-width="2"/><text x="${x}" y="${y+6}" font-size="16" font-weight="600" text-anchor="middle" fill="${f?'var(--onfill)':'var(--red)'}">${L[c]}</text>`}}
-return`<svg viewBox="0 0 440 272" role="img" aria-label="A bubble answer sheet being filled in with a pencil">${s}<g transform="translate(222 246) rotate(-38)"><path d="M0 0L30-13V13Z" fill="#f1cfa0"/><path d="M0 0L11-4.800V4.800Z" fill="#34323a"/><path d="M30-13H190V13H30Z" fill="#ffc52e"/><path d="M30 4H190V13H30Z" fill="#dfa30f"/><path d="M190-13H206V13H190Z" fill="#b9b6bf"/><path d="M206-13H222Q230-13 230-5V5Q230 13 222 13H206Z" fill="#e8697f"/></g></svg>`})();
+return`<svg viewBox="0 0 440 272" role="img" aria-label="A bubble answer sheet being filled in with a pencil">${s}<g transform="translate(222 246) rotate(-38)"><path d="M0 0L30-13V13Z" fill="#ead9bf"/><path d="M0 0L11-4.800V4.800Z" fill="#1f2429"/><path d="M30-13H190V13H30Z" fill="#7ea6c2"/><path d="M30 4H190V13H30Z" fill="#5d89a8"/><path d="M190-13H206V13H190Z" fill="#c3c9ce"/><path d="M206-13H222Q230-13 230-5V5Q230 13 222 13H206Z" fill="#dfe5e9"/></g></svg>`})();
 function vTests(){
   const ts=Object.values(T).sort((a,b)=>b.updated-a.updated),c=U.cur;
   return`<section class="hero"><div class="w"><div class="stackv"><h1>${ts.length?'Pick a test and start filling in bubbles':'Turn your notes into a graded test'}</h1>
