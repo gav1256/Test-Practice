@@ -60,6 +60,11 @@ test('signs in, and rejects a wrong state', async () => {
 });
 const askFor = async () => { const { job } = await call('chatgpt_ask', { prompt: 'hi' }); return call('chatgpt_result', { job }); };
 test('returns an answer', async () => { assert.deepEqual(await askFor(), { done: true, error: '', text: 'Héllo' }); assert.deepEqual([seen.last.store, seen.last.stream, seen.last.model], [false, true, 'gpt-x']); });
+test('sends pictures, and refuses anything else', async () => {
+  const pic = 'data:image/jpeg;base64,' + 'A'.repeat(2e6), { job } = await call('chatgpt_ask', { prompt: 'read', images: [pic] }); assert.equal((await call('chatgpt_result', { job })).done, true);
+  assert.deepEqual(seen.last.input[0].content, [{ type: 'input_text', text: 'read' }, { type: 'input_image', image_url: pic, detail: 'high' }]);
+  assert.match((await call('chatgpt_ask', { prompt: 'x', images: ['https://example.com/a.png'] })).toolError, /could not be sent/);
+});
 test('a cut-off answer and a usage limit are errors', async () => { mode = 'cut'; assert.match((await askFor()).error, /could not finish/); mode = 'limit'; assert.match((await askFor()).error, /usage limit/); mode = 'ok'; });
 test('refreshes once, and signs out when the login is dead', async () => {
   const f = path.join(dir, 'chatgpt.json'), old = () => { const s = JSON.parse(fs.readFileSync(f)); s.expires_at = 0; fs.writeFileSync(f, JSON.stringify(s)); };

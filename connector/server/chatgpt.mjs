@@ -119,7 +119,7 @@ async function listModels() {
   return models;
 }
 export async function status() {
-  const st = await load(), out = { signedIn: !!st.refresh_token, email: st.email || '', waiting: !!pending?.server, error: pending?.error || '', models: [] };
+  const st = await load(), out = { images: true, signedIn: !!st.refresh_token, email: st.email || '', waiting: !!pending?.server, error: pending?.error || '', models: [] };
   if (out.signedIn) try { out.models = await listModels(); } catch (e) { if (e.code === 'signed_out') { out.signedIn = false; out.email = ''; } out.error = e.message; }
   return out;
 }
@@ -136,8 +136,8 @@ const SAY = {
   subscription_sharing_usage_unavailable: 'ChatGPT is busy right now. Try again in a minute.',
   subscription_sharing_user_unavailable: 'ChatGPT is busy right now. Try again in a minute.',
 };
-async function run(job, prompt, model) {
-  const send = async (force) => fetch(`${API}/responses`, { method: 'POST', headers: { ...(await bearer(force)), 'content-type': 'application/json' }, body: JSON.stringify({ model, input: [{ role: 'user', content: prompt }], store: false, stream: true }), signal: job.ctl.signal });
+async function run(job, content, model) {
+  const send = async (force) => fetch(`${API}/responses`, { method: 'POST', headers: { ...(await bearer(force)), 'content-type': 'application/json' }, body: JSON.stringify({ model, input: [{ role: 'user', content }], store: false, stream: true }), signal: job.ctl.signal });
   const oops = (err) => fail(err?.code || 'failed', SAY[err?.code] || 'ChatGPT could not finish. Try again.');
   let r = await send(false);
   if (r.status === 401) r = await send(true);
@@ -157,13 +157,15 @@ async function run(job, prompt, model) {
   if (!ok) throw oops();
 }
 const jobs = new Map();
-export async function ask({ prompt, model }) {
+const PIC = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+export async function ask({ prompt, model, images = [] }) {
   if (typeof prompt !== 'string' || !prompt.trim()) throw fail('bad_request', 'The prompt is empty.');
+  if (!Array.isArray(images) || images.length > 10 || !images.every((x) => typeof x === 'string' && PIC.test(x))) throw fail('bad_request', 'Those pictures could not be sent.');
   const list = await listModels(), use = list.find((m) => m.id === model)?.id || list[0]?.id;
   if (!use) throw fail('no_model', 'Your ChatGPT account has no model available here.');
   const id = crypto.randomUUID(), job = { text: '', done: false, error: '', ctl: new AbortController() };
   jobs.set(id, job);
-  job.end = run(job, prompt, use).catch((e) => { job.error = e.name === 'AbortError' ? 'Stopped.' : e.code ? e.message : 'Lost the connection to ChatGPT. Try again.'; }).finally(() => { job.done = true; setTimeout(() => jobs.delete(id), 10 * 60000).unref(); });
+  job.end = run(job, images.length ? [{ type: 'input_text', text: prompt }, ...images.map((image_url) => ({ type: 'input_image', image_url, detail: 'high' }))] : prompt, use).catch((e) => { job.error = e.name === 'AbortError' ? 'Stopped.' : e.code ? e.message : 'Lost the connection to ChatGPT. Try again.'; }).finally(() => { job.done = true; setTimeout(() => jobs.delete(id), 10 * 60000).unref(); });
   return { job: id, model: use };
 }
 // Waits up to 15 seconds so the page can poll without hammering.

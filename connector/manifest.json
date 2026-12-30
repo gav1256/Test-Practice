@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "practice-test-connector",
   "display_name": "practice-test-connector",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Lets the Practice test grader page use your own ChatGPT plan. Runs only on this computer.",
   "author": { "name": "gav1256", "url": "https://github.com/gav1256/Test-Practice" },
   "server": {
