@@ -1,0 +1,22 @@
+{
+  "manifest_version": "0.4",
+  "name": "practice-test-notebooks",
+  "display_name": "practice-test-notebooks",
+  "version": "1.0.0",
+  "description": "Lets the Practice test grader page read the sources in your own Gemini notebooks. Read only. Unofficial: uses your signed-in Google session, which stays on this computer.",
+  "author": { "name": "gav1256", "url": "https://github.com/gav1256/Test-Practice" },
+  "server": {
+    "type": "uv",
+    "entry_point": "server/main.py",
+    "mcp_config": { "command": "uv", "args": ["run", "--directory", "${__dirname}", "server/main.py"] }
+  },
+  "tools": [
+    { "name": "notebooks_status", "description": "Says whether a Google account is signed in." },
+    { "name": "notebooks_sign_in", "description": "Opens a browser window so you can sign in to Google." },
+    { "name": "notebooks_sign_out", "description": "Deletes the saved Google login from this computer." },
+    { "name": "list_notebooks", "description": "Lists your notebooks." },
+    { "name": "list_sources", "description": "Lists the sources in one notebook." },
+    { "name": "read_source", "description": "Reads the text of one source." }
+  ],
+  "compatibility": { "platforms": ["win32", "darwin"], "runtimes": { "python": ">=3.11" } }
+}

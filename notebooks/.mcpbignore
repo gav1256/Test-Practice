@@ -1,0 +1,4 @@
+test/
+*.mcpb
+.venv/
+__pycache__/

@@ -10,7 +10,7 @@ A one-file web app (`index.html`) for making, taking and grading practice tests.
 
 ## Running it
 
-The full app runs as a Claude artifact, which is what gives it access to your Claude subscription and saved storage. It needs these capabilities: `sample` (with images), `db`, `user`, `downloads`, and `mcp` for `host:practice-test-connector`.
+The full app runs as a Claude artifact, which is what gives it access to your Claude subscription and saved storage. It needs these capabilities: `sample` (with images), `db`, `user`, `downloads`, and `mcp` for `host:practice-test-connector` and `host:practice-test-notebooks`.
 
 Opened as a plain file in a browser, everything works except the Claude buttons, and data is kept in that browser only.
 
@@ -24,6 +24,16 @@ Opened as a plain file in a browser, everything works except the Claude buttons,
 The login is saved in one file on your computer and is never sent to the page. Prompts go straight from your computer to OpenAI. The connector has no dependencies.
 
 Run its tests with `node --test connector/test/connector.test.mjs`. Rebuild the add-on with `npx @anthropic-ai/mcpb pack connector connector/practice-test-connector.mcpb`.
+
+## Gemini notebook connector
+
+`notebooks/` is a second add-on for the Claude desktop app. It lets the page list your Gemini notebooks and copy the text of their sources into your study files. It can only read.
+
+**It is unofficial.** Google's own notebook connector does not return source text, so this one uses the open source package [`notebooklm-mcp-cli`](https://github.com/jacob-bd/gemini-notebook-mcp-cli) (MIT, pinned to 0.21.5), which works through your signed-in Google session. That may go against Google's terms, and it can stop working when Google changes something. The login stays on your computer in the system's protected storage. **Sign out of Google** in the notebook picker deletes it.
+
+Install [`practice-test-notebooks.mcpb`](notebooks/practice-test-notebooks.mcpb) the same way, then choose **Add from a Gemini notebook**. The first start downloads its Python packages. It needs Chrome, Edge or another Chromium browser for the sign-in.
+
+Text copied from a notebook is saved with your other study files in the app's private storage, and is sent to whichever AI you ask to write the test.
 
 ## Test file format
 

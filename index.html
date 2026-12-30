@@ -347,7 +347,7 @@ return`<svg viewBox="0 0 440 272" role="img" aria-label="A bubble answer sheet b
 function vTests(){
   const ts=Object.values(T).sort((a,b)=>b.updated-a.updated),c=U.cur;
   return`<section class="hero"><div class="w"><div class="stackv"><h1>${ts.length?'Pick a test and start filling in bubbles':'Turn your notes into a graded test'}</h1>
-<p>${ts.length?'Multiple choice is scored the moment you finish. Short answers are graded by Claude, ChatGPT or Gemini.':'Upload your study files and Claude writes the test here, or copy a ready-made prompt into Gemini and load the file it gives you.'}</p>
+<p>${ts.length?'Multiple choice is scored the moment you finish. Short answers are graded by Claude, ChatGPT or Gemini.':'Add your study files or a Gemini notebook and get a test written here, or copy a ready-made prompt into Gemini and load the file it gives you.'}</p>
 <div class="row"><button class="go" data-a="nav" data-v="make">Make a test</button>${ts.length?'':'<button data-a="sample">Try the sample test</button>'}</div></div>${art}</div></section>
 <section class="w sec stackv">${c?`<div class="row"><p><b>In progress:</b> ${e(c.title)}, ${Object.values(c.answers).filter(x=>x.trim()).length} of ${c.qs.length} answered</p><button class="go" data-a="resume">Continue</button><button class="q" data-a="drop">Discard</button></div>`:''}
 <h2>My tests</h2>${!loaded&&!ts.length?'<p class="soft">Loading your tests…</p>':offline?'<p class="soft">Your saved tests can’t be reached right now, so this list may be out of date.</p>':''}
@@ -369,7 +369,7 @@ const vGen=()=>gen?`<p id="genst" role="status">${e(gen.msg)}</p><div><button da
 const showSrc=()=>{if($('srcs'))$('srcs').innerHTML=vSrc();if($('gen'))$('gen').innerHTML=vGen()};
 function vMake(){
   const ts=Object.values(T).sort((a,b)=>b.updated-a.updated),g=U.way==='gemini';
-  return`<section class="pinkb sec"><div class="w stackv"><h1>Make a test</h1><div class="row"><button data-a="way" data-w="files" aria-pressed="${!g}">From my files, with Claude</button><button data-a="way" data-w="gemini" aria-pressed="${g}">From my Gemini notebook</button></div><div class="two"><div class="stackv"><h2>1. Say what you want</h2>
+  return`<section class="pinkb sec"><div class="w stackv"><h1>Make a test</h1><div class="row"><button data-a="way" data-w="files" aria-pressed="${!g}">From my files and notebooks</button><button data-a="way" data-w="gemini" aria-pressed="${g}">With Gemini, copy and paste</button></div><div class="two"><div class="stackv"><h2>1. Say what you want</h2>
 ${fld('title','Test title','placeholder="Unit 3 practice exam"')}
 ${g?`<div class="f2">${fld('nb','Notebook name','placeholder="Biology 101"')}${fld('past','Past exam in it','placeholder="2025 midterm"')}</div>`:''}
 <div class="f2">${fld('mc','Multiple choice','type="number" min="0" max="200" inputmode="numeric"')}${fld('sa','Short answer','type="number" min="0" max="100" inputmode="numeric"')}</div>
@@ -381,7 +381,7 @@ ${ts.length?sel('avoid','Don’t repeat questions from',[['','Nothing to avoid']
 ${g?`<div class="stackv"><h2>2. Give this to Gemini</h2><p>Open your notebook in Gemini, start a chat inside it, and paste this in.</p>
 <div class="row"><button class="go" data-a="copyprompt">Copy prompt</button><a class="btn" href="https://gemini.google.com/app" target="_blank" rel="noopener">Open Gemini</a></div>
 <pre id="prompt" tabindex="0">${e(geminiPrompt(U.make,avoidList()))}</pre></div>`:`<div class="stackv"><h2>2. Add your study files</h2><label class="drop" id="drop" for="srcfile"><b>Choose files, or drop files and folders here</b><span class="soft" style="font-weight:400">PDF, Word, PowerPoint, text, photos of notes, or a .zip</span><input type="file" id="srcfile" multiple accept=".pdf,.docx,.pptx,.txt,.md,.csv,.html,.zip,image/png,image/jpeg,image/webp"></label>
-<div><label class="btn" for="srcdir">Choose a folder</label><input type="file" id="srcdir" webkitdirectory multiple style="position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0"></div>
+<div class="row"><label class="btn" for="srcdir">Choose a folder</label><span id="nb">${vNb()}</span><input type="file" id="srcdir" webkitdirectory multiple style="position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0"></div>
 <div id="srcs" class="stackv">${vSrc()}</div><h2>3. Make it</h2><div id="gen" class="stackv">${vGen()}</div></div>`}</div></div></section>
 <section class="w sec stackv" ${g||imp?'':'hidden'} id="impsec">${g?`<h2>3. Load what Gemini gave you</h2><div class="two"><div class="stackv"><label class="drop" id="drop" for="file"><b>Choose the file or drop it here</b><span class="soft" style="font-weight:400">.txt works best. Also reads .zip, .docx, .md and .json.</span><input type="file" id="file" multiple accept=".txt,.md,.json,.zip,.docx,text/plain"></label></div>
 <div class="stackv"><label for="paste">Or paste the text<textarea id="paste" rows="5" placeholder="TEST: …">${e(U.paste)}</textarea></label><div><button data-a="readpaste">Check pasted text</button></div></div></div>`:''}<div id="imp" class="stackv">${vImp()}</div></section>`;
@@ -509,6 +509,13 @@ async function srcText(name,buf,say){
 }
 const okFile=n=>!/(^|\/)(\.|__MACOSX|~\$)/.test(n)&&/\.(pdf|docx|pptx|txt|md|csv|html?|zip|png|jpe?g|webp)$/i.test(n);
 let reading=false;
+function keep(name,text){
+  const t=String(text).replace(/\u0000/g,'').replace(/[ \t]+/g,' ').replace(/\n\s*\n\s*\n+/g,'\n\n').trim();if(!t)return false;
+  Object.values(R).filter(r=>r.file===name).forEach(r=>del('sources',r.id));
+  const S=80000,k=Math.ceil(t.length/S),kind=/exam|midterm|final|quiz|test/i.test(name)?'exam':'notes';
+  for(let i=0;i<k;i++)put('sources',{id:uid(),file:name,name:name+(k>1?` (part ${i+1} of ${k})`:''),kind,text:t.slice(i*S,i*S+S),added:Date.now()});
+  return true;
+}
 async function addSources(fs){
   if(reading||!fs.length)return;reading=true;const bad=[];let n=0;
   for(const f of fs){
@@ -516,15 +523,13 @@ async function addSources(fs){
     if(!okFile(f.name)){if(!f.name.startsWith('.'))bad.push(f.name+' (file type not supported)');continue}
     say('Reading…');
     try{for(const d of await srcText(f.name,await f.arrayBuffer(),say)){
-      const t=d.text.replace(/\u0000/g,'').replace(/[ \t]+/g,' ').replace(/\n\s*\n\s*\n+/g,'\n\n').trim();if(!t){bad.push(d.name+' (no text found)');continue}
-      if(d.note)bad.push(d.name+' ('+d.note+')');
-      Object.values(R).filter(r=>r.file===d.name).forEach(r=>del('sources',r.id));
-      const S=80000,k=Math.ceil(t.length/S),kind=/exam|midterm|final|quiz|test/i.test(d.name)?'exam':'notes';
-      for(let i=0;i<k;i++)put('sources',{id:uid(),file:d.name,name:d.name+(k>1?` (part ${i+1} of ${k})`:''),kind,text:t.slice(i*S,i*S+S),added:Date.now()});n++}}
+      if(!keep(d.name,d.text)){bad.push(d.name+' (no text found)');continue}
+      if(d.note)bad.push(d.name+' ('+d.note+')');n++}}
     catch(x){bad.push(f.name+' ('+(x.m||(x.name==='PasswordException'?'it has a password':x.code==='not_granted'?'Claude was not allowed to read it':'it could not be read'))+')')}
   }
-  reading=false;srcMsg=(n?`Added ${pl(n,'file')}.`:'')+(bad.length?` Check these: ${bad.slice(0,6).join('; ')}${bad.length>6?`; and ${bad.length-6} more`:''}.`:'');showSrc();
+  reading=false;done(n,bad,'file');showSrc();
 }
+const done=(n,bad,w)=>{srcMsg=(n?`Added ${pl(n,w)}.`:'')+(bad.length?` Check these: ${bad.slice(0,6).join('; ')}${bad.length>6?`; and ${bad.length-6} more`:''}.`:'')};
 async function dropped(dt){
   const out=[],walk=async en=>{if(en.isFile)out.push(await new Promise((r,j)=>en.file(r,j)));else{const rd=en.createReader();for(;;){const es=await new Promise((r,j)=>rd.readEntries(r,j));if(!es.length)break;for(const x of es)await walk(x)}}};
   const en=[...dt.items].map(i=>i.webkitGetAsEntry?.()).filter(Boolean),fs=[...dt.files];if(!en.length)return fs;
@@ -532,14 +537,16 @@ async function dropped(dt){
 }
 /* ---------- ChatGPT, through the connector on this computer ---------- */
 const HOST='host:practice-test-connector',GET='https://github.com/gav1256/Test-Practice/raw/main/connector/practice-test-connector.mcpb';
-async function host(tool,args={}){
+const NB='host:practice-test-notebooks',GETNB='https://github.com/gav1256/Test-Practice/raw/main/notebooks/practice-test-notebooks.mcpb';
+async function host(tool,args={},server=HOST){
   if(!mcp)throw{code:'server_not_connected'};
-  const r=await mcp.callTool(HOST,tool,args);let v=r?.payload;if(v===undefined||v===null)v=r?.content?.find(c=>c.type==='text')?.text;
+  const r=await mcp.callTool(server,tool,args);let v=r?.payload;if(v===undefined||v===null)v=r?.content?.find(c=>c.type==='text')?.text;
   return typeof v==='string'?JSON.parse(v):v;
 }
 async function gptStatus(){const s=await host('chatgpt_status');gpt={on:!!s.signedIn,email:String(s.email||''),busy:s.waiting?'Finish signing in to ChatGPT in your browser…':'',err:String(s.error||''),waiting:!!s.waiting};U.gpt=gpt.on;keepUI();return gpt}
 const gptShow=()=>{showSrc();if(U.view==='result'&&!grading&&$('gp')){const a=A[U.id];if(a&&openShort(a).length)$('gp').innerHTML=gradePanel(a)}};
-function gptHelp(){const d=$('dlg');d.innerHTML=`<div class="stackv"><h3>Connect your ChatGPT plan</h3><p>ChatGPT Plus or Pro connects through a small add-on that runs on your own computer. Your login stays there.</p><ol style="margin:0;padding-left:22px;display:grid;gap:8px"><li><a href="${GET}" target="_blank" rel="noopener">Download the connector</a>.</li><li>Open the file. The Claude desktop app offers to install it.</li><li>Open this page in the Claude desktop app and choose Connect ChatGPT again.</li></ol><div><button id="d-no">Close</button></div></div>`;$('d-no').onclick=()=>d.close();d.showModal()}
+function addonHelp(title,about,url,again){const d=$('dlg');d.innerHTML=`<div class="stackv"><h3>${title}</h3>${about.map(t=>`<p>${t}</p>`).join('')}<ol style="margin:0;padding-left:22px;display:grid;gap:8px"><li><a href="${url}" target="_blank" rel="noopener">Download the connector</a>.</li><li>Open the file. The Claude desktop app offers to install it.</li><li>Open this page in the Claude desktop app and choose ${again} again.</li></ol><div><button id="d-no">Close</button></div></div>`;$('d-no').onclick=()=>d.close();if(!d.open)d.showModal()}
+const gptHelp=()=>addonHelp('Connect your ChatGPT plan',['ChatGPT Plus or Pro connects through a small add-on that runs on your own computer. Your login stays there.'],GET,'Connect ChatGPT');
 async function gptConnect(){
   if(gpt.busy)return;gpt.busy='Looking for the connector…';gptShow();
   try{
@@ -560,6 +567,37 @@ async function askGpt(prompt,signal,onCount){
     onCount?.(+r.written||0)}
 }
 const gptBar=()=>gpt.busy?`<p role="status">${e(gpt.busy)}</p>`:gpt.on?`<p class="soft">ChatGPT is connected${gpt.email?' as '+e(gpt.email):''}. <button class="q" data-a="gptoff">Sign out</button></p>`:'<div><button data-a="gptconnect">Connect ChatGPT</button></div>';
+/* ---------- Gemini notebooks, through the connector on this computer ---------- */
+let nbBusy='';
+const nb=(t,a)=>host(t,a,NB),nbSay=t=>{nbBusy=t;if($('nb'))$('nb').innerHTML=vNb()};
+const vNb=()=>nbBusy?`<p role="status">${e(nbBusy)}</p>`:'<button data-a="nbpick">Add from a Gemini notebook</button>';
+const nbHelp=()=>addonHelp('Connect your Gemini notebooks',['This add-on runs on your own computer and can only read. Your Google login stays there.','It is unofficial: it uses your signed-in Google session, which may go against Google’s terms and can stop working if Google changes something.'],GETNB,'Add from a Gemini notebook');
+async function nbPick(){
+  if(nbBusy||reading)return;nbSay('Looking for the connector…');
+  try{
+    let s=await nb('notebooks_status');
+    if(!s.signedIn){await nb('notebooks_sign_in');nbSay('Sign in to Google in the window that opened…');
+      for(let i=0;i<110;i++){await new Promise(r=>setTimeout(r,3000));s=await nb('notebooks_status');if(!s.waiting)break}
+      if(!s.signedIn){nbSay('');return toast(s.error||'Google was not connected. Try again.')}}
+    nbSay('Getting your notebooks…');const l=(await nb('list_notebooks')).notebooks||[];nbSay('');
+    const d=$('dlg');d.innerHTML=`<div class="stackv"><h3>${l.length?'Which notebook?':'No notebooks found'}</h3><p class="soft">${s.email?`Signed in as ${e(s.email)}.`:''} The text of its sources is copied into your study files.</p><div style="display:grid;gap:8px;max-height:50vh;overflow:auto;padding:3px">${l.map((n,i)=>`<button data-i="${i}" style="justify-content:space-between;gap:14px;text-align:start"><span>${e(n.title)}</span><span class="soft">${pl(+n.sources||0,'source')}</span></button>`).join('')}</div><div class="row"><button class="q" id="d-out">Sign out of Google</button><button class="q" id="d-no">Cancel</button></div></div>`;
+    d.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{d.close();nbAdd(l[b.dataset.i])});
+    $('d-no').onclick=()=>d.close();$('d-out').onclick=async()=>{d.close();try{const r=await nb('notebooks_sign_out');toast(r.signedOut?'Signed out of Google. The saved login was deleted.':'Could not delete the saved login. Try again.')}catch{toast('Could not sign out. Try again.')}};
+    d.showModal();
+  }catch(x){nbErr(x)}
+}
+function nbErr(x){nbSay('');if(['cancelled','not_granted'].includes(x.code))toast('Your notebooks were not connected.');else if(x.code==='tool_error')toast(x.message||'Google could not be reached. Try again.');else nbHelp()}
+async function nbAdd(n){
+  if(reading)return;reading=true;const bad=[];let k=0;
+  try{const l=(await nb('list_sources',{notebook_id:n.id})).sources||[];
+    for(const[i,x]of l.entries()){nbSay(`Reading source ${i+1} of ${l.length}…`);
+      try{let t='',p=1,of=1;do{const r=await nb('read_source',{source_id:x.id,part:p});t+=r.text;of=+r.parts||1}while(++p<=of&&p<60);
+        if(keep(`${n.title}: ${x.title}`,t))k++;else bad.push(x.title+' (no text found)')}
+      catch(q){if(q.code!=='tool_error'||/sign in/i.test(q.message||''))throw q;bad.push(x.title+' (could not be read)')}}
+    nbSay('');done(k,bad,'source')}
+  catch(x){done(k,bad,'source');nbErr(x)}
+  reading=false;showSrc();
+}
 /* ---------- making a test from files ---------- */
 function windowOf(t,i,n,W){
   if(t.length<=W)return t;
@@ -582,7 +620,7 @@ async function makeTest(w){
     qs.push(...p.qs.filter(q=>!problems({qs:[q],end:null}).length).slice(0,jobs[i][0]+jobs[i][1]));
   }
   if(qs.length<want)note=`${by} made ${qs.length} usable questions out of the ${want} you asked for. Save these, then add more to the same test.`}
-  catch(x){note=(x.say?x.say:x.code==='cancelled'?'Stopped.':w==='gpt'?'The ChatGPT connector did not answer. Check that the Claude desktop app is open, then try again.':x.code==='not_granted'?'Claude was not allowed for this page. Reload to be asked again, or use your Gemini notebook instead.':x.code==='rate_limited'?'You have reached a Claude usage limit for now. Try again later, or use your Gemini notebook.':x.code==='session_expired'?'Sign in to Claude again, then retry.':'Claude could not finish.')+(qs.length?` ${pl(qs.length,'question')} made so far.`:'')}
+  catch(x){note=(x.say?x.say:x.code==='cancelled'?'Stopped.':w==='gpt'?'The ChatGPT connector did not answer. Check that the Claude desktop app is open, then try again.':x.code==='not_granted'?'Claude was not allowed for this page. Reload to be asked again, or use Gemini with copy and paste.':x.code==='rate_limited'?'You have reached a Claude usage limit for now. Try again later, or use Gemini with copy and paste.':x.code==='session_expired'?'Sign in to Claude again, then retry.':'Claude could not finish.')+(qs.length?` ${pl(qs.length,'question')} made so far.`:'')}
   gen=null;qs.forEach((q,i)=>q.n=i+1);
   imp=qs.length?{note,list:[{title:m.title||title||'Practice test',qs,end:null,into:T[U.into]?U.into:''}]}:{err:note||by+' did not return any usable questions. Try again.'};
   if(U.view==='make'&&U.way==='files'){showSrc();showImp()}else if(qs.length){if(U.view!=='take')toast('Your new test is ready under Make a test.')}
@@ -599,7 +637,7 @@ const act={
     if(!m.length||m.length===t.qs.length)return begin(t,t.qs);
     const g=$('dlg');g.innerHTML=`<div class="stackv"><h3>Retake the whole test, or focus on what you missed?</h3><p>You lost points on ${pl(m.length,'question')} last time.</p><button class="go" id="d-miss">Just the ${m.length} I missed</button><button id="d-all">Whole test, ${t.qs.length} questions</button><button class="q" id="d-no">Cancel</button></div>`;
     $('d-no').onclick=()=>g.close();$('d-miss').onclick=()=>{g.close();begin(t,m,true)};$('d-all').onclick=()=>{g.close();begin(t,t.qs)};g.showModal()},
-  way(d){U.way=d.w;imp=null;keepUI();render()},gen:d=>makeTest(d.w),gptconnect:()=>gptConnect(),gptoff:()=>gptOff(),stopgen:()=>gen?.ctl.abort(),
+  way(d){U.way=d.w;imp=null;keepUI();render()},gen:d=>makeTest(d.w),nbpick:()=>nbPick(),gptconnect:()=>gptConnect(),gptoff:()=>gptOff(),stopgen:()=>gen?.ctl.abort(),
   rmsrc(d){const x=R[d.id];del('sources',d.id);showSrc();toast('File removed.',()=>{put('sources',x);showSrc()})},edit:d=>go('edit',d.id),result:d=>{gmsg='';go('result',d.id)},
   export:d=>{const t=T[d.id];saveFile((t.title.replace(/[^\w -]+/g,'').trim()||'practice-test')+'.txt',writeTest(t))},
   rmtest(d){const t=T[d.id];del('tests',d.id);render();toast('Test deleted.',()=>{put('tests',t);render()})},
