@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Practice test grader</title>
-<meta name="claude:search" content="A practice test and quiz app for studying. Claude writes a test from uploaded study files, or it gives you a prompt for Gemini and loads the test file Gemini makes. It lets you edit questions, take the test on a bubble answer sheet like a Scantron form, on calm white paper with black ink and soft blue, and grades it. Multiple choice (A to E) is scored at once; short answers are graded by Claude or a connected ChatGPT plan, or by ChatGPT or Gemini through copy and paste. Keeps past scores, retakes missed questions, and builds a study plan that tracks each topic as known, needs work or not tested.">
+<meta name="claude:search" content="A practice test and quiz app for studying. Claude writes a test from uploaded study files, or it gives you a prompt for Gemini and loads the test file Gemini makes. It lets you edit questions, take the test on a bubble answer sheet like a Scantron form, on calm white paper with black ink and soft blue, and grades it after each question or at the end. Multiple choice (A to E) is scored at once; short answers are graded by Claude or a connected ChatGPT plan, or by ChatGPT or Gemini through copy and paste. Keeps past scores, retakes missed questions, and builds a study plan that tracks each topic as known, needs work or not tested.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
 <style>
@@ -318,7 +318,7 @@ END: 4`;
 const $=i=>document.getElementById(i),app=$('app'),e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem('ptg.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('ptg.'+k,JSON.stringify(v))}catch{}}};
 const NEW={title:'',nb:'',past:'',focus:'',mc:'20',sa:'5',k:'5',pts:'3',dif:'match',subject:'',cover:'even',out:'file',avoid:''};
-let U={view:'tests',id:'',make:{...NEW},paste:'',into:'',cur:null,way:'files',skip:{},grader:'',reply:{},missed:false,...ls.get('ui',{})};U.make={...NEW,...U.make};
+let U={view:'tests',id:'',make:{...NEW},paste:'',into:'',cur:null,fb:'end',way:'files',skip:{},grader:'',reply:{},missed:false,...ls.get('ui',{})};U.make={...NEW,...U.make};
 let T={},A={},R={},P={},busyAI=null,planMsg='',gen=null,srcMsg='',pend=ls.get('pending',{}),base={tests:{},attempts:{},sources:{},plans:{}},cols=null,busy={},loaded=!window.claude,offline=false,saveErr=false;
 let sample=null,downloads=null,mcp=null,gpt={on:false,email:'',busy:''},imp=null,grading=null,gmsg='',tick=0,uiT=0;
 const keepUI=()=>{clearTimeout(uiT);uiT=setTimeout(()=>ls.set('ui',U),200)};
@@ -505,12 +505,36 @@ const eq=(q,i,n)=>`<article class="qq" id="e-${q.id}"><div class="qh" style="fle
 ${ta(q,'text','Question')}${q.type==='mc'?`<fieldset style="border:0;padding:0;margin:0;display:grid;gap:8px"><legend style="font-weight:600;padding:0 0 6px">Choices (select the correct one)</legend>${q.options.map((o,j)=>`<div class="eo"><input type="radio" name="k-${q.id}" id="${q.id}-k${j}" data-q="${q.id}" data-f="key" value="${L[j]}" aria-label="${L[j]} is correct" ${q.answer===L[j]?'checked':''}><span>${L[j]}</span><input id="${q.id}-o${j}" data-q="${q.id}" data-o="${j}" aria-label="Choice ${L[j]}" value="${e(o)}"><button class="q" data-a="rmo" data-q="${q.id}" data-j="${j}" aria-label="Remove choice ${L[j]}">✕</button></div>`).join('')}${q.options.length<8?`<div><button class="q" data-a="addo" data-q="${q.id}">Add a choice</button></div>`:''}</fieldset>`:ta(q,'answer','Model answer')+ta(q,'rubric','Rubric (how points are earned)')}${ta(q,'why','Explanation',1)}<label for="${q.id}-topic">Topic<input id="${q.id}-topic" data-q="${q.id}" data-f="topic" value="${e(q.topic)}"></label></article>`;
 const gone=()=>'<div class="w sec stackv"><p>That is no longer saved.</p><div><button data-a="nav" data-v="tests">Back to my tests</button></div></div>';
 const answered=c=>c.qs.filter(q=>(c.answers[q.id]||'').trim()).length;
-const sheet=c=>c.qs.map((q,i)=>`<div class="srow ${c.flags[q.id]?'flag':''}"><a href="#q-${q.id}" data-a="jump" data-q="${q.id}">${i+1}</a>${q.type==='mc'?`<div class="bubs">${q.options.map((_,j)=>`<span class="bub ${c.answers[q.id]===L[j]?'on':''}">${L[j]}</span>`).join('')}</div>`:`<span class="wr">${(c.answers[q.id]||'').trim()?'Written':'Short answer'}</span>`}</div>`).join('');
+const mark=(c,q)=>{const d=c.checked?.[q.id];return!d||d.s===null?'':d.s>=q.points?'style="color:var(--ok)" aria-label="Correct"':'style="color:var(--bad);text-decoration:underline" aria-label="Lost points"'};
+const sheet=c=>c.qs.map((q,i)=>`<div class="srow ${c.flags[q.id]?'flag':''}"><a href="#q-${q.id}" data-a="jump" data-q="${q.id}" ${mark(c,q)}>${i+1}</a>${q.type==='mc'?`<div class="bubs">${q.options.map((_,j)=>`<span class="bub ${c.answers[q.id]===L[j]?'on':''}">${L[j]}</span>`).join('')}</div>`:`<span class="wr">${(c.answers[q.id]||'').trim()?'Written':'Short answer'}</span>`}</div>`).join('');
+const chk={};
+function vQ(c,q,i){
+  const d=c.checked?.[q.id],off=d||chk[q.id]?.busy?'disabled':'',v=c.answers[q.id]||'',now=U.fb==='now';
+  return`<section class="qq" id="q-${q.id}"><div class="qh"><span>${i+1}</span><span class="soft">${pl(q.points,'point')}</span><button class="q r" data-a="flag" data-q="${q.id}" aria-pressed="${!!c.flags[q.id]}">${c.flags[q.id]?'Marked for review':'Mark for review'}</button></div><div class="stem" id="s-${q.id}">${e(q.text)}</div>
+${q.type==='mc'?`<div role="radiogroup" aria-labelledby="s-${q.id}">${q.options.map((o,j)=>`<label class="opt" for="a-${q.id}-${j}"><input type="radio" id="a-${q.id}-${j}" name="a-${q.id}" data-ans="${q.id}" value="${L[j]}" ${v===L[j]?'checked':''} ${off}><span class="bub">${L[j]}</span><span class="pw">${e(o)}</span></label>`).join('')}</div>`:`<textarea id="a-${q.id}" data-ans="${q.id}" rows="4" aria-labelledby="s-${q.id}" placeholder="Write your answer" ${off}>${e(v)}</textarea>`}
+${d?vFeed(q,d,v):`<div class="row">${now?`<button data-a="check" data-q="${q.id}" id="ck-${q.id}" ${v.trim()&&!off?'':'disabled'}>Check answer</button>`:''}${q.type==='mc'?`<span id="cl-${q.id}" ${v?'':'hidden'}><button class="q" data-a="clear" data-q="${q.id}">Clear choice</button></span>`:''}</div>${chk[q.id]?`<p role="status" class="${chk[q.id].busy?'soft':'err'}">${e(chk[q.id].msg)}</p>`:''}`}</section>`;
+}
+function vFeed(q,d,v){
+  const mc=q.type==='mc',open=d.s===null,good=!open&&d.s>=q.points,op=l=>`${l}) ${q.options[L.indexOf(l)]??''}`;
+  return`<div class="pinkb stackv" id="fb-${q.id}" tabindex="-1" style="padding:14px 16px;border-radius:8px;gap:8px"><p class="${good?'right':open?'':'err'}">${open?'Compare your answer, then score it':good?'Correct':d.s>0?'Partly right':'Not right'}${open?'':`, ${d.s} of ${pl(q.points,'point')}`}</p>${d.fb?`<p class="pw">${e(d.fb)}</p>`:''}${mc?good?'':`<p class="pw"><b>Correct answer:</b> ${e(op(q.answer))}</p>`:`<p class="pw"><b>Model answer:</b> ${e(q.answer||q.rubric)}</p>`}${open&&q.rubric&&q.answer?`<p class="pw">${e(q.rubric)}</p>`:''}${q.why?`<p class="pw"><b>Why:</b> ${e(q.why)}</p>`:''}${open?`<div class="row"><label class="row" for="ss-${q.id}" style="display:flex">Your score<input class="sc" id="ss-${q.id}" type="number" min="0" max="${q.points}" step="0.5">of ${q.points}</label><button data-a="selfscore" data-q="${q.id}">Save score</button></div>`:''}</div>`;
+}
+function drawQ(id,focus){const c=U.cur,i=c?c.qs.findIndex(q=>q.id===id):-1,n=$('q-'+id);if(U.view!=='take'||i<0||!n)return;n.outerHTML=vQ(c,c.qs[i],i);upd();if(focus)$('fb-'+id)?.focus({preventScroll:true})}
+async function check(id){
+  const c=U.cur,i=c.qs.findIndex(q=>q.id===id),q=c.qs[i],v=(c.answers[id]||'').trim();if(!v||c.checked?.[id]||chk[id]?.busy)return;
+  const set=d=>{if(U.cur!==c)return;(c.checked??={})[id]=d;delete chk[id];keepUI();drawQ(id,true)};
+  if(q.type==='mc')return q.answer?set({s:v===q.answer?q.points:0}):(chk[id]={msg:'This question has no correct answer set. Fix it in the editor.'},drawQ(id));
+  const w=U.grader==='chatgpt'&&gpt.on||!sample&&gpt.on?'gpt':'claude',by=w==='gpt'?'ChatGPT':'Claude';
+  if(w==='claude'&&!sample)return set({s:null});
+  chk[id]={busy:1,msg:by+' is checking your answer…'};drawQ(id);
+  try{const g=parseGrades(await askAI(w,gradePrompt([{q,n:1,a:v}]),new AbortController().signal))[0];if(!g)throw{say:by+' did not return a grade. Try again.'};
+    set({s:Math.min(q.points,Math.max(0,Math.round(g.score*2)/2)),fb:g.fb,by})}
+  catch(x){chk[id]={msg:aiErr(x,w)+' You can also leave it for the end.'};if(U.cur===c)drawQ(id)}
+}
+const fbBar=()=>`<div class="row" style="margin-top:14px" role="group" aria-label="When to show results"><b>Show results</b><button data-a="fb" data-v="now" aria-pressed="${U.fb==='now'}">After each question</button><button data-a="fb" data-v="end" aria-pressed="${U.fb!=='now'}">At the end</button></div>`;
 function vTake(){
   const c=U.cur;if(!c)return gone();
-  return`<div class="w sec"><div class="take"><div><h1>${e(c.title)}</h1><p class="soft" style="margin-top:8px">${pl(c.qs.length,'question')}, ${pl(r1(pts(c.qs)),'point')}. Your answers are kept in this browser if you leave.</p>
-${c.qs.map((q,i)=>`<section class="qq" id="q-${q.id}"><div class="qh"><span>${i+1}</span><span class="soft">${pl(q.points,'point')}</span><button class="q r" data-a="flag" data-q="${q.id}" aria-pressed="${!!c.flags[q.id]}">${c.flags[q.id]?'Marked for review':'Mark for review'}</button></div><div class="stem" id="s-${q.id}">${e(q.text)}</div>
-${q.type==='mc'?`<div role="radiogroup" aria-labelledby="s-${q.id}">${q.options.map((o,j)=>`<label class="opt" for="a-${q.id}-${j}"><input type="radio" id="a-${q.id}-${j}" name="a-${q.id}" data-ans="${q.id}" value="${L[j]}" ${c.answers[q.id]===L[j]?'checked':''}><span class="bub">${L[j]}</span><span class="pw">${e(o)}</span></label>`).join('')}</div><div id="cl-${q.id}" ${c.answers[q.id]?'':'hidden'}><button class="q" data-a="clear" data-q="${q.id}">Clear choice</button></div>`:`<textarea id="a-${q.id}" data-ans="${q.id}" rows="4" aria-labelledby="s-${q.id}" placeholder="Write your answer">${e(c.answers[q.id])}</textarea>`}</section>`).join('')}
+  return`<div class="w sec"><div class="take"><div><h1>${e(c.title)}</h1><p class="soft" style="margin-top:8px">${pl(c.qs.length,'question')}, ${pl(r1(pts(c.qs)),'point')}. Your answers are kept in this browser if you leave.</p>${fbBar()}
+${c.qs.map((q,i)=>vQ(c,q,i)).join('')}
 <div class="bar"><b id="cnt">${answered(c)} of ${c.qs.length} answered</b><span id="clock"></span><button class="q r" data-a="nav" data-v="tests">Leave</button><button class="go" data-a="finish">Finish and grade</button></div></div>
 <aside class="sheet" id="sheet" aria-label="Answer sheet">${sheet(c)}</aside></div></div>`;
 }
@@ -547,8 +571,8 @@ function begin(test,qs,part){
 }
 function finish(){
   const c=U.cur,left=c.qs.length-answered(c),f=()=>{
-    const a={...c,finished:Date.now(),scores:{}};delete a.flags;
-    a.qs.forEach(q=>{const v=(a.answers[q.id]||'').trim();if(q.type==='mc'){if(q.answer)a.scores[q.id]={s:v===q.answer?q.points:0}}else if(!v)a.scores[q.id]={s:0,fb:'You left this blank.',by:'Automatic'}});
+    const a={...c,finished:Date.now(),scores:{}};delete a.flags;delete a.checked;
+    a.qs.forEach(q=>{const v=(a.answers[q.id]||'').trim(),d=c.checked?.[q.id];if(d&&d.s!==null)a.scores[q.id]=d;else if(q.type==='mc'){if(q.answer)a.scores[q.id]={s:v===q.answer?q.points:0}}else if(!v)a.scores[q.id]={s:0,fb:'You left this blank.',by:'Automatic'}});
     U.cur=null;U.missed=false;gmsg='';put('attempts',a);go('result',a.id);if(openShort(a).length&&(U.grader==='claude'&&sample||U.grader==='chatgpt'&&gpt.on))aiGrade(a.id,U.grader==='claude'?'claude':'gpt')};
   if(left)ask(`<h3>${pl(left,'question')} unanswered</h3><p>Blank answers score zero.</p>`,'Finish anyway',f);else f();
 }
@@ -757,7 +781,9 @@ const act={
   rmo:d=>editT(t=>{const q=t.qs.find(q=>q.id===d.q),j=+d.j,k=L.indexOf(q.answer);q.options.splice(j,1);q.answer=k===j||k<0?'':L[k>j?k-1:k]}),
   jump(d,ev){ev.preventDefault();$('q-'+d.q).scrollIntoView({block:'start'})},
   flag(d,ev,b){const f=U.cur.flags;f[d.q]=!f[d.q];b.textContent=f[d.q]?'Marked for review':'Mark for review';b.setAttribute('aria-pressed',f[d.q]);upd()},
-  clear(d){delete U.cur.answers[d.q];document.getElementsByName('a-'+d.q).forEach(x=>x.checked=false);$('cl-'+d.q).hidden=true;upd()},
+  clear(d){delete U.cur.answers[d.q];document.getElementsByName('a-'+d.q).forEach(x=>x.checked=false);$('cl-'+d.q).hidden=true;if($('ck-'+d.q))$('ck-'+d.q).disabled=true;upd()},
+  check:d=>check(d.q),fb(d){U.fb=d.v;keepUI();const y=scrollY;render();scrollTo({top:y,behavior:'instant'})},
+  selfscore(d){const c=U.cur,q=c.qs.find(q=>q.id===d.q),v=$('ss-'+d.q).value;if(v==='')return toast('Enter a score first.');c.checked[d.q]={s:Math.min(q.points,num(v,0)),by:'You'};keepUI();drawQ(d.q,true)},
   finish,retake(){const a=A[U.id];begin(a,a.qs.filter(q=>a.scores[q.id]&&a.scores[q.id].s<q.points),true)},
   claude:()=>aiGrade(U.id),gptgrade:()=>aiGrade(U.id,'gpt'),stopgrade:()=>grading?.ctl.abort(),
   ext(d){U.grader=d.g;gmsg='';keepUI();regrade()},copygrade:()=>copy(gradePrompt(openShort(A[U.id])),'Grading request copied.'),
@@ -771,7 +797,7 @@ document.addEventListener('input',ev=>{
   if(d.m){U.make[d.m]=x.value;if($('prompt'))$('prompt').textContent=promptNow();if(d.m==='subject'&&$('cover'))$('cover').innerHTML=vCover();$('m-total').textContent=total();keepUI()}
   else if(x.id==='paste'){U.paste=x.value;keepUI()}else if(x.id==='reply'){U.reply[U.id]=x.value;keepUI()}
   else if(d.it)imp.list[d.it].title=x.value;else if(d.ii)imp.list[d.ii].into=x.value;
-  else if(d.ans){U.cur.answers[d.ans]=x.value;if($('cl-'+d.ans))$('cl-'+d.ans).hidden=false;upd()}
+  else if(d.ans){U.cur.answers[d.ans]=x.value;if($('cl-'+d.ans))$('cl-'+d.ans).hidden=false;if($('ck-'+d.ans))$('ck-'+d.ans).disabled=!x.value.trim();upd()}
   else if(d.t)editT(t=>t[d.t]=d.t==='limit'?num(x.value,0):x.value,false);
   else if(d.q&&d.o)editT(t=>t.qs.find(q=>q.id===d.q).options[d.o]=x.value,false);
   else if(d.q&&d.f&&d.f!=='type')editT(t=>{const q=t.qs.find(q=>q.id===d.q);q[d.f==='key'?'answer':d.f]=d.f==='points'?num(x.value,0):x.value},false);
