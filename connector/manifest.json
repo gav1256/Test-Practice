@@ -1,0 +1,21 @@
+{
+  "manifest_version": "0.3",
+  "name": "practice-test-connector",
+  "display_name": "practice-test-connector",
+  "version": "1.0.0",
+  "description": "Lets the Practice test grader page use your own ChatGPT plan. Runs only on this computer.",
+  "author": { "name": "gav1256", "url": "https://github.com/gav1256/Test-Practice" },
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.mjs",
+    "mcp_config": { "command": "node", "args": ["${__dirname}/server/index.mjs"] }
+  },
+  "tools": [
+    { "name": "chatgpt_status", "description": "Says whether a ChatGPT account is signed in." },
+    { "name": "chatgpt_sign_in", "description": "Opens the browser so you can sign in to ChatGPT." },
+    { "name": "chatgpt_sign_out", "description": "Signs out and removes the saved login." },
+    { "name": "chatgpt_ask", "description": "Sends one prompt to ChatGPT on your plan." },
+    { "name": "chatgpt_result", "description": "Returns the answer to a prompt sent earlier." }
+  ],
+  "compatibility": { "platforms": ["win32", "darwin", "linux"], "runtimes": { "node": ">=18.17" } }
+}

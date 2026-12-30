@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Practice test grader</title>
-<meta name="claude:search" content="A practice test and quiz app for studying. Claude writes a test from uploaded study files, or it gives you a prompt for Gemini and loads the test file Gemini makes. It lets you edit questions, take the test on a bubble answer sheet like a Scantron form, on calm white paper with black ink and soft blue, and grades it. Multiple choice (A to E) is scored at once; short answers are graded by Claude, or by ChatGPT or Gemini through copy and paste. Keeps past scores and retakes missed questions.">
+<meta name="claude:search" content="A practice test and quiz app for studying. Claude writes a test from uploaded study files, or it gives you a prompt for Gemini and loads the test file Gemini makes. It lets you edit questions, take the test on a bubble answer sheet like a Scantron form, on calm white paper with black ink and soft blue, and grades it. Multiple choice (A to E) is scored at once; short answers are graded by Claude or a connected ChatGPT plan, or by ChatGPT or Gemini through copy and paste. Keeps past scores and retakes missed questions.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
 <style>
@@ -298,7 +298,7 @@ const ls={get(k,d){try{return JSON.parse(localStorage.getItem('ptg.'+k))??d}catc
 const NEW={title:'',nb:'',past:'',focus:'',mc:'20',sa:'5',k:'5',pts:'3',dif:'match',out:'file',avoid:''};
 let U={view:'tests',id:'',make:{...NEW},paste:'',into:'',cur:null,way:'files',skip:{},grader:'',reply:{},missed:false,...ls.get('ui',{})};U.make={...NEW,...U.make};
 let T={},A={},R={},gen=null,srcMsg='',pend=ls.get('pending',{}),base={tests:{},attempts:{},sources:{}},cols=null,busy={},loaded=!window.claude,offline=false,saveErr=false;
-let sample=null,downloads=null,imp=null,grading=null,gmsg='',tick=0,uiT=0;
+let sample=null,downloads=null,mcp=null,gpt={on:false,email:'',busy:''},imp=null,grading=null,gmsg='',tick=0,uiT=0;
 const keepUI=()=>{clearTimeout(uiT);uiT=setTimeout(()=>ls.set('ui',U),200)};
 addEventListener('pagehide',()=>ls.set('ui',U));
 function remap(){T={...base.tests};A={...base.attempts};R={...base.sources};for(const[k,v]of Object.entries(pend)){const[c,id]=k.split('/'),m={tests:T,attempts:A,sources:R}[c];if(v)m[id]=v;else delete m[id]}}
@@ -314,6 +314,7 @@ async function boot(){
   remap();render();
   if(!window.claude?.use)return;
   claude.use('sample').then(s=>{sample=s;if(U.view==='result'||U.view==='make'&&!imp&&!gen)render()});
+  claude.use('mcp').then(m=>{mcp=m;if(m&&U.gpt)gptStatus().catch(()=>{}).then(gptShow)});
   claude.use('downloads').then(s=>{downloads=s});
   const to=setTimeout(()=>{if(!loaded){offline=loaded=true;if(U.view==='tests')render()}},10000);
   const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]).catch(()=>[]);
@@ -364,7 +365,7 @@ function vSrc(){
   const rs=Object.values(R).sort((a,b)=>a.added-b.added||a.name.localeCompare(b.name,undefined,{numeric:true}));
   return`${srcMsg?`<p role="status">${e(srcMsg)}</p>`:''}${rs.length?`<ul class="srcs">${rs.map(x=>`<li><input type="checkbox" id="u-${x.id}" data-use="${x.id}" ${U.skip[x.id]?'':'checked'} aria-label="Use ${e(x.name)}"><span>${e(x.name)}</span><select id="k-${x.id}" data-kind="${x.id}" aria-label="What ${e(x.name)} is"><option value="notes">Notes</option><option value="exam" ${x.kind==='exam'?'selected':''}>Past exam</option></select><button class="q" data-a="rmsrc" data-id="${x.id}" aria-label="Remove ${e(x.name)}">✕</button></li>`).join('')}</ul><p class="soft">Files stay saved for next time. Ticked files are used. Mark your past exam so its style is copied.</p>`:''}`;
 }
-const vGen=()=>gen?`<p id="genst" role="status">${e(gen.msg)}</p><div><button data-a="stopgen">Stop</button></div>`:`<div><button class="go" data-a="gen" ${sample&&used().length?'':'disabled'}>Make the test with Claude</button></div><p class="soft">${sample?'Uses your Claude subscription. The first time, Claude asks you to allow it. A 25-question test takes a few minutes.':'This works when the page is open in Claude while you are signed in.'}</p>`;
+const vGen=()=>gen?`<p id="genst" role="status">${e(gen.msg)}</p><div><button data-a="stopgen">Stop</button></div>`:`<div><button class="go" data-a="gen" ${sample&&used().length?'':'disabled'}>Make the test with Claude</button></div>${gpt.on?`<div><button data-a="gen" data-w="gpt" ${used().length?'':'disabled'}>Make the test with ChatGPT</button></div>`:''}${gptBar()}<p class="soft">${sample?'Uses your own subscription. The first time, Claude asks you to allow it. A 25-question test takes a few minutes.':'This works when the page is open in Claude while you are signed in.'}</p>`;
 const showSrc=()=>{if($('srcs'))$('srcs').innerHTML=vSrc();if($('gen'))$('gen').innerHTML=vGen()};
 function vMake(){
   const ts=Object.values(T).sort((a,b)=>b.updated-a.updated),g=U.way==='gemini';
@@ -416,12 +417,12 @@ ${q.type==='mc'?`<div role="radiogroup" aria-labelledby="s-${q.id}">${q.options.
 const openShort=a=>a.qs.map((q,i)=>({q,n:i+1,a:(a.answers[q.id]||'').trim()})).filter(x=>x.q.type!=='mc'&&!a.scores[x.q.id]);
 function gradePanel(a){
   const o=openShort(a);if(!o.length)return'';
-  if(grading)return`<div class="stackv"><h2>Claude is grading</h2><p id="gst" role="status">${e(grading.msg)}</p><div><button data-a="stopgrade">Stop</button></div></div>`;
-  const g=U.grader,ext=g==='chatgpt'||g==='gemini',nm=g==='gemini'?'Gemini':'ChatGPT';
+  if(grading)return`<div class="stackv"><h2>${grading.by} is grading</h2><p id="gst" role="status">${e(grading.msg)}</p><div><button data-a="stopgrade">Stop</button></div></div>`;
+  const g=U.grader,ext=g==='chatgpt'&&!gpt.on||g==='gemini',nm=g==='gemini'?'Gemini':'ChatGPT';
   return`<div class="stackv"><h2>Grade ${pl(o.length,'short answer')}</h2><p>Each option uses your own subscription. No API key is needed.</p>${gmsg?`<p class="err" role="alert">${e(gmsg)}</p>`:''}
-<div class="row"><button ${sample?'class="go"':'disabled'} data-a="claude">Grade with Claude</button><button data-a="ext" data-g="chatgpt" aria-pressed="${g==='chatgpt'}">Use ChatGPT</button><button data-a="ext" data-g="gemini" aria-pressed="${g==='gemini'}">Use Gemini</button></div>
+<div class="row"><button ${sample?'class="go"':'disabled'} data-a="claude">Grade with Claude</button>${gpt.on?'<button data-a="gptgrade">Grade with ChatGPT</button>':`<button data-a="ext" data-g="chatgpt" aria-pressed="${g==='chatgpt'}">Use ChatGPT</button>`}<button data-a="ext" data-g="gemini" aria-pressed="${g==='gemini'}">Use Gemini</button></div>
 ${sample?'<p class="soft">You can also score them yourself in the list below.</p>':'<p class="soft">Claude grading works when this page is open in Claude while you are signed in. You can also score answers yourself below.</p>'}
-${ext?`<div class="stackv" style="border-top:1.5px solid var(--line);padding-top:16px"><div class="row"><button class="go" data-a="copygrade">Copy grading request</button><a class="btn" target="_blank" rel="noopener" href="${g==='gemini'?'https://gemini.google.com/app':'https://chatgpt.com/'}">Open ${nm}</a></div><p>Paste the request into ${nm}, then copy its whole reply and paste it here.</p><label for="reply">${nm}’s reply<textarea id="reply" rows="4">${e(U.reply[a.id])}</textarea></label><div><button data-a="applyreply">Apply grades</button></div></div>`:''}</div>`;
+${gpt.on||g==='chatgpt'?gptBar():''}${ext?`<div class="stackv" style="border-top:1.5px solid var(--line);padding-top:16px"><div class="row"><button class="go" data-a="copygrade">Copy grading request</button><a class="btn" target="_blank" rel="noopener" href="${g==='gemini'?'https://gemini.google.com/app':'https://chatgpt.com/'}">Open ${nm}</a></div><p>Paste the request into ${nm}, then copy its whole reply and paste it here.</p><label for="reply">${nm}’s reply<textarea id="reply" rows="4">${e(U.reply[a.id])}</textarea></label><div><button data-a="applyreply">Apply grades</button></div></div>`:''}</div>`;
 }
 function vResult(){
   const a=A[U.id];if(!a)return loaded?gone():'<div class="w sec"><p>Loading…</p></div>';
@@ -448,7 +449,7 @@ function finish(){
   const c=U.cur,left=c.qs.length-answered(c),f=()=>{
     const a={...c,finished:Date.now(),scores:{}};delete a.flags;
     a.qs.forEach(q=>{const v=(a.answers[q.id]||'').trim();if(q.type==='mc'){if(q.answer)a.scores[q.id]={s:v===q.answer?q.points:0}}else if(!v)a.scores[q.id]={s:0,fb:'You left this blank.',by:'Automatic'}});
-    U.cur=null;U.missed=false;gmsg='';put('attempts',a);go('result',a.id);if(openShort(a).length&&U.grader==='claude'&&sample)claudeGrade(a.id)};
+    U.cur=null;U.missed=false;gmsg='';put('attempts',a);go('result',a.id);if(openShort(a).length&&(U.grader==='claude'&&sample||U.grader==='chatgpt'&&gpt.on))aiGrade(a.id,U.grader==='claude'?'claude':'gpt')};
   if(left)ask(`<h3>${pl(left,'question')} unanswered</h3><p>Blank answers score zero.</p>`,'Finish anyway',f);else f();
 }
 function applyGrades(id,gs,by,only){
@@ -456,16 +457,16 @@ function applyGrades(id,gs,by,only){
   gs.forEach(g=>{const q=a.qs[g.n-1];if(!q||q.type==='mc'||only&&!only.has(q.id))return;a.scores[q.id]={s:Math.min(q.points,Math.max(0,Math.round(g.score*2)/2)),fb:g.fb,by};n++});
   if(n)put('attempts',a);return n;
 }
-async function claudeGrade(id){
-  if(!sample||grading)return;const items=openShort(A[id]);U.grader='claude';keepUI();gmsg='';
-  const ctl=new AbortController();grading={ctl,msg:'Reading your answers…'};let done=0;render();
+async function aiGrade(id,w='claude'){
+  const by=w==='gpt'?'ChatGPT':'Claude';if((w==='gpt'?!gpt.on:!sample)||grading)return;const items=openShort(A[id]);U.grader=w==='gpt'?'chatgpt':'claude';keepUI();gmsg='';
+  const ctl=new AbortController();grading={ctl,by,msg:'Reading your answers…'};let done=0;render();
   try{for(let i=0;i<items.length;i+=10){
     const b=items.slice(i,i+10);grading.msg=`Grading ${done+1} to ${done+b.length} of ${items.length}. This can take a minute.`;if($('gst'))$('gst').textContent=grading.msg;
-    const r=await sample.json(gradePrompt(b),{cache:false,signal:ctl.signal});if(!A[id])break;
-    done+=applyGrades(id,parseGrades(r),'Claude',new Set(b.map(x=>x.q.id)));
+    const r=w==='gpt'?await askGpt(gradePrompt(b),ctl.signal):await sample.json(gradePrompt(b),{cache:false,signal:ctl.signal});if(!A[id])break;
+    done+=applyGrades(id,parseGrades(r),by,new Set(b.map(x=>x.q.id)));
   }
-  if(done<items.length)gmsg=`Claude returned grades for ${done} of ${items.length}. Try again for the rest.`}
-  catch(x){gmsg=x.code==='cancelled'?'':x.code==='not_granted'?'Claude was not allowed for this page. Reload the page to be asked again, or use another option.':x.code==='rate_limited'?'You have reached a Claude usage limit for now. Try again later, or use ChatGPT or Gemini.':x.code==='session_expired'?'Sign in to Claude again, then retry.':'Claude could not finish grading. Try again.'}
+  if(done<items.length)gmsg=`${by} returned grades for ${done} of ${items.length}. Try again for the rest.`}
+  catch(x){gmsg=x.say?x.say:x.code==='cancelled'?'':w==='gpt'?'The ChatGPT connector did not answer. Check that the Claude desktop app is open, then try again.':x.code==='not_granted'?'Claude was not allowed for this page. Reload the page to be asked again, or use another option.':x.code==='rate_limited'?'You have reached a Claude usage limit for now. Try again later, or use ChatGPT or Gemini.':x.code==='session_expired'?'Sign in to Claude again, then retry.':'Claude could not finish grading. Try again.'}
   grading=null;if(U.view==='result'&&U.id===id)render();
 }
 function regrade(){const a=A[U.id];if(a)render()}
@@ -529,31 +530,61 @@ async function dropped(dt){
   const en=[...dt.items].map(i=>i.webkitGetAsEntry?.()).filter(Boolean),fs=[...dt.files];if(!en.length)return fs;
   try{for(const x of en)await walk(x);return out}catch{return fs}
 }
+/* ---------- ChatGPT, through the connector on this computer ---------- */
+const HOST='host:practice-test-connector',GET='https://github.com/gav1256/Test-Practice/raw/main/connector/practice-test-connector.mcpb';
+async function host(tool,args={}){
+  if(!mcp)throw{code:'server_not_connected'};
+  const r=await mcp.callTool(HOST,tool,args);let v=r?.payload;if(v===undefined||v===null)v=r?.content?.find(c=>c.type==='text')?.text;
+  return typeof v==='string'?JSON.parse(v):v;
+}
+async function gptStatus(){const s=await host('chatgpt_status');gpt={on:!!s.signedIn,email:String(s.email||''),busy:s.waiting?'Finish signing in to ChatGPT in your browser…':'',err:String(s.error||''),waiting:!!s.waiting};U.gpt=gpt.on;keepUI();return gpt}
+const gptShow=()=>{showSrc();if(U.view==='result'&&!grading&&$('gp')){const a=A[U.id];if(a&&openShort(a).length)$('gp').innerHTML=gradePanel(a)}};
+function gptHelp(){const d=$('dlg');d.innerHTML=`<div class="stackv"><h3>Connect your ChatGPT plan</h3><p>ChatGPT Plus or Pro connects through a small add-on that runs on your own computer. Your login stays there.</p><ol style="margin:0;padding-left:22px;display:grid;gap:8px"><li><a href="${GET}" target="_blank" rel="noopener">Download the connector</a>.</li><li>Open the file. The Claude desktop app offers to install it.</li><li>Open this page in the Claude desktop app and choose Connect ChatGPT again.</li></ol><div><button id="d-no">Close</button></div></div>`;$('d-no').onclick=()=>d.close();d.showModal()}
+async function gptConnect(){
+  if(gpt.busy)return;gpt.busy='Looking for the connector…';gptShow();
+  try{
+    await gptStatus();
+    if(!gpt.on){await host('chatgpt_sign_in');gpt.busy='Finish signing in to ChatGPT in your browser…';gptShow();
+      for(let i=0;i<100;i++){await new Promise(r=>setTimeout(r,3000));await gptStatus();gptShow();if(!gpt.waiting)break}}
+    gpt.busy='';gptShow();toast(gpt.on?'ChatGPT is connected'+(gpt.email?' as '+gpt.email:'')+'.':gpt.err||'ChatGPT was not connected. Try again.');
+  }catch(x){gpt.busy='';gptShow();
+    if(['cancelled','not_granted'].includes(x.code))toast('ChatGPT was not connected.');else if(x.code==='tool_error')toast(x.message||'ChatGPT could not be reached. Try again.');else gptHelp()}
+}
+async function gptOff(){try{const r=await host('chatgpt_sign_out');toast(r.revoked?'Signed out of ChatGPT.':'Signed out here. To finish, also disconnect the app in ChatGPT’s settings.')}catch{toast('Could not sign out. Try again.')}gpt={on:false,email:'',busy:''};U.gpt=false;keepUI();gptShow()}
+async function askGpt(prompt,signal,onCount){
+  const{job}=await host('chatgpt_ask',{prompt});
+  for(;;){
+    if(signal.aborted){host('chatgpt_result',{job,stop:true}).catch(()=>{});throw{code:'cancelled'}}
+    const r=await host('chatgpt_result',{job});
+    if(r.done){if(r.error)throw{say:r.error};return r.text}
+    onCount?.(+r.written||0)}
+}
+const gptBar=()=>gpt.busy?`<p role="status">${e(gpt.busy)}</p>`:gpt.on?`<p class="soft">ChatGPT is connected${gpt.email?' as '+e(gpt.email):''}. <button class="q" data-a="gptoff">Sign out</button></p>`:'<div><button data-a="gptconnect">Connect ChatGPT</button></div>';
 /* ---------- making a test from files ---------- */
 function windowOf(t,i,n,W){
   if(t.length<=W)return t;
   if(n>1){const a=Math.round(i*(t.length-W)/(n-1));return t.slice(a,a+W)}
   const k=6,p=Math.floor(W/k);return Array.from({length:k},(_,j)=>{const a=Math.round(j*(t.length-p)/(k-1));return t.slice(a,a+p)}).join('\n[...]\n');
 }
-async function makeTest(){
-  if(gen||!sample)return;const m={...U.make},src=used(),join=k=>src.filter(x=>x.kind===k).map(x=>`## File: ${x.name}\n${x.text}`).join('\n\n');
+async function makeTest(w){
+  const by=w==='gpt'?'ChatGPT':'Claude';if(gen||(w==='gpt'?!gpt.on:!sample))return;const m={...U.make},src=used(),join=k=>src.filter(x=>x.kind===k).map(x=>`## File: ${x.name}\n${x.text}`).join('\n\n');
   const exam=join('exam'),notes=join('notes'),jobs=[];let mc=Math.min(200,Math.round(num(m.mc,20))),sa=Math.min(100,Math.round(num(m.sa,5)));const want=mc+sa;
   if(!want)return toast('Ask for at least one question.');
   while(mc>0){jobs.push([Math.min(10,mc),0]);mc-=10}while(sa>0){jobs.push([0,Math.min(8,sa)]);sa-=8}
   const ctl=new AbortController(),avoid=avoidList(),qs=[];let title='',note='';
-  gen={ctl,msg:'Claude is reading your files…'};imp=null;$('impsec').hidden=true;showSrc();
+  gen={ctl,msg:by+' is reading your files…'};imp=null;$('impsec').hidden=true;showSrc();
   const say=t=>{gen.msg=t;if($('genst'))$('genst').textContent=t};
   try{for(let i=0;i<jobs.length;i++){
     let W=120000,pr;for(;;){pr=filesPrompt(m,...jobs[i],windowOf(exam,i,jobs.length,W*.4),windowOf(notes,i,jobs.length,W),[...avoid,...qs.map(q=>q.text)].slice(-150));if(new Blob([pr]).size<25e4||W<9000)break;W*=.75}
     say(`Writing questions: ${qs.length} of ${want} done. You can leave this page open and wait.`);
-    const r=await sample(pr,{cache:false,signal:ctl.signal,onText:({text})=>say(`Writing questions: ${Math.min(want,qs.length+(text.match(/^Q\d+ \[/gm)||[]).length)} of ${want}`)});
-    const p=parseTest(r.text);title=title||(p.title==='Imported test'?'':p.title);
+    const prog=n=>say(`Writing questions: ${Math.min(want,qs.length+n)} of ${want}`),text=w==='gpt'?await askGpt(pr,ctl.signal,prog):(await sample(pr,{cache:false,signal:ctl.signal,onText:({text})=>prog((text.match(/^Q\d+ \[/gm)||[]).length)})).text;
+    const p=parseTest(text);title=title||(p.title==='Imported test'?'':p.title);
     qs.push(...p.qs.filter(q=>!problems({qs:[q],end:null}).length).slice(0,jobs[i][0]+jobs[i][1]));
   }
-  if(qs.length<want)note=`Claude made ${qs.length} usable questions out of the ${want} you asked for. Save these, then add more to the same test.`}
-  catch(x){note=(x.code==='cancelled'?'Stopped.':x.code==='not_granted'?'Claude was not allowed for this page. Reload to be asked again, or use your Gemini notebook instead.':x.code==='rate_limited'?'You have reached a Claude usage limit for now. Try again later, or use your Gemini notebook.':x.code==='session_expired'?'Sign in to Claude again, then retry.':'Claude could not finish.')+(qs.length?` ${pl(qs.length,'question')} made so far.`:'')}
+  if(qs.length<want)note=`${by} made ${qs.length} usable questions out of the ${want} you asked for. Save these, then add more to the same test.`}
+  catch(x){note=(x.say?x.say:x.code==='cancelled'?'Stopped.':w==='gpt'?'The ChatGPT connector did not answer. Check that the Claude desktop app is open, then try again.':x.code==='not_granted'?'Claude was not allowed for this page. Reload to be asked again, or use your Gemini notebook instead.':x.code==='rate_limited'?'You have reached a Claude usage limit for now. Try again later, or use your Gemini notebook.':x.code==='session_expired'?'Sign in to Claude again, then retry.':'Claude could not finish.')+(qs.length?` ${pl(qs.length,'question')} made so far.`:'')}
   gen=null;qs.forEach((q,i)=>q.n=i+1);
-  imp=qs.length?{note,list:[{title:m.title||title||'Practice test',qs,end:null,into:T[U.into]?U.into:''}]}:{err:note||'Claude did not return any usable questions. Try again.'};
+  imp=qs.length?{note,list:[{title:m.title||title||'Practice test',qs,end:null,into:T[U.into]?U.into:''}]}:{err:note||by+' did not return any usable questions. Try again.'};
   if(U.view==='make'&&U.way==='files'){showSrc();showImp()}else if(qs.length){if(U.view!=='take')toast('Your new test is ready under Make a test.')}
 }
 const showImp=()=>{const n=$('imp');if(n){$('impsec').hidden=false;n.innerHTML=vImp();n.scrollIntoView({block:'nearest'})}};
@@ -568,7 +599,7 @@ const act={
     if(!m.length||m.length===t.qs.length)return begin(t,t.qs);
     const g=$('dlg');g.innerHTML=`<div class="stackv"><h3>Retake the whole test, or focus on what you missed?</h3><p>You lost points on ${pl(m.length,'question')} last time.</p><button class="go" id="d-miss">Just the ${m.length} I missed</button><button id="d-all">Whole test, ${t.qs.length} questions</button><button class="q" id="d-no">Cancel</button></div>`;
     $('d-no').onclick=()=>g.close();$('d-miss').onclick=()=>{g.close();begin(t,m,true)};$('d-all').onclick=()=>{g.close();begin(t,t.qs)};g.showModal()},
-  way(d){U.way=d.w;imp=null;keepUI();render()},gen:()=>makeTest(),stopgen:()=>gen?.ctl.abort(),
+  way(d){U.way=d.w;imp=null;keepUI();render()},gen:d=>makeTest(d.w),gptconnect:()=>gptConnect(),gptoff:()=>gptOff(),stopgen:()=>gen?.ctl.abort(),
   rmsrc(d){const x=R[d.id];del('sources',d.id);showSrc();toast('File removed.',()=>{put('sources',x);showSrc()})},edit:d=>go('edit',d.id),result:d=>{gmsg='';go('result',d.id)},
   export:d=>{const t=T[d.id];saveFile((t.title.replace(/[^\w -]+/g,'').trim()||'practice-test')+'.txt',writeTest(t))},
   rmtest(d){const t=T[d.id];del('tests',d.id);render();toast('Test deleted.',()=>{put('tests',t);render()})},
@@ -590,7 +621,7 @@ const act={
   flag(d,ev,b){const f=U.cur.flags;f[d.q]=!f[d.q];b.textContent=f[d.q]?'Marked for review':'Mark for review';b.setAttribute('aria-pressed',f[d.q]);upd()},
   clear(d){delete U.cur.answers[d.q];document.getElementsByName('a-'+d.q).forEach(x=>x.checked=false);$('cl-'+d.q).hidden=true;upd()},
   finish,retake(){const a=A[U.id];begin(a,a.qs.filter(q=>a.scores[q.id]&&a.scores[q.id].s<q.points),true)},
-  claude:()=>claudeGrade(U.id),stopgrade:()=>grading?.ctl.abort(),
+  claude:()=>aiGrade(U.id),gptgrade:()=>aiGrade(U.id,'gpt'),stopgrade:()=>grading?.ctl.abort(),
   ext(d){U.grader=d.g;gmsg='';keepUI();regrade()},copygrade:()=>copy(gradePrompt(openShort(A[U.id])),'Grading request copied.'),
   applyreply(){const by=U.grader==='gemini'?'Gemini':'ChatGPT',want=openShort(A[U.id]),n=applyGrades(U.id,parseGrades(U.reply[U.id]||''),by,new Set(want.map(x=>x.q.id)));
     if(!n)gmsg=`No grades found in that reply. Paste ${by}’s whole reply, including the square brackets.`;else{delete U.reply[U.id];gmsg=n<want.length?`Applied ${n} of ${want.length} grades. Copy the request again for the rest.`:''}keepUI();regrade();if(n&&!gmsg)toast(pl(n,'answer')+' graded.')}
