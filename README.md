@@ -18,6 +18,16 @@ The full app runs as a Claude artifact, which is what gives it access to your Cl
 
 Opened as a plain file in a browser, everything works except the Claude buttons, and data is kept in that browser only.
 
+## The Windows program
+
+`desktop/` turns the same page into a program that runs on your own computer, with one start file, `Start Practice Test.cmd`. It carries its own copy of Node, Python, the page and its libraries, so nothing else has to be installed except Claude Code, which the program can install for you.
+
+- **Accounts:** each one is connected once, on the Accounts page. Claude is reached through your own installed copy of Claude Code, signed in with your own plan. ChatGPT and the Gemini notebook reader work the same way as in the add-ons below, which the program doesn't need.
+- **Chat:** tell Claude how you want the test. It changes the settings, makes the test, and can change it afterwards.
+- **Data:** tests, results and study files are plain files in `My data`, next to the start file. The program only answers to its own window on your own computer.
+
+To build it, run `desktop/build.sh <output folder>` on Linux. It is made for one person's own use with their own accounts.
+
 ## ChatGPT connector
 
 `connector/` is a small add-on for the Claude desktop app that lets the page use your own ChatGPT Plus or Pro plan, with no API key. It uses OpenAI's [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) flow for open source local tools.

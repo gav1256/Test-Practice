@@ -1,0 +1,10 @@
+PRACTICE TEST
+
+To open it: double-click "Start Practice Test".
+To close it: close its window. It stops by itself a moment later.
+
+The first time, open Accounts and connect Claude. ChatGPT and Gemini
+notebooks are optional. You only do this once.
+
+"My data" holds your tests, results and study files. Copy that folder
+to back them up. "app" holds the program itself.
