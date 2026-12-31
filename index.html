@@ -399,7 +399,7 @@ addEventListener('pagehide',()=>ls.set('ui',U));
 // Retakes of missed questions used to be saved under the result they came from. They belong to its test.
 const rootTest=id=>{for(let i=0;i<20&&!T[id]&&A[id];i++)id=A[id].testId;return id};
 function remap(){T={...base.tests};A={...base.attempts};R={...base.sources};P={...base.plans};Q={...base.papers};for(const[k,v]of Object.entries(pend)){const[c,id]=k.split('/'),m={tests:T,attempts:A,sources:R,plans:P,papers:Q}[c];if(v)m[id]=v;else delete m[id]}
-  for(const a of Object.values(A)){const t=rootTest(a.testId);if(t!==a.testId)A[a.id]={...a,testId:t}}if(U.cur)U.cur.testId=rootTest(U.cur.testId)}
+  for(const a of Object.values(A)){const t=rootTest(a.testId);if(t!==a.testId)A[a.id]={...a,testId:t}}if(U.cur){U.cur.testId=rootTest(U.cur.testId);if(!U.cur.paper&&again(U.cur.testId,U.cur.part))U.cur.qs=bySection(U.cur.qs)}}
 function put(c,o){pend[c+'/'+o.id]=JSON.parse(JSON.stringify(o));ls.set('pending',pend);remap();flush(c+'/'+o.id)}
 function del(c,id){pend[c+'/'+id]=null;ls.set('pending',pend);remap();flush(c+'/'+id)}
 async function flush(k){
@@ -1068,12 +1068,17 @@ function mixChoices(q,was){
   const head=q.options.slice(0,n),end=q.options.slice(n);if(n<2||head.some(o=>OFALL.test(o)))return q;
   const seen=JSON.stringify(was||q.options);return reorder(q,[...dealNew(head,l=>JSON.stringify([...l,...end])===seen),...end])||q;
 }
+const LEANS=/\b(?:previous|preceding|last) question\b|\b(?:the|same|this) (?:scenario|case|passage|example|company|situation|table|figure) (?:above|as above|from above|as before)\b|\bquestion above\b|\b(?:same|above|previous|preceding) (?:scenario|case|passage|situation)\b/i;
+// Multiple choice first, then short answer, each in the order given.
+const bySection=qs=>[...qs.filter(q=>q.type==='mc'),...qs.filter(q=>q.type!=='mc')];
 function mixUp(qs,tid){
-  const old=attempts(tid),by=new Map([...old].reverse().flatMap(a=>a.qs.map(q=>[q.id,q]))),ids=l=>l.map(q=>q.id).join(),here=new Set(qs.map(q=>q.id)),seen=ids(old.map(a=>a.qs.filter(q=>here.has(q.id))).find(l=>l.length===qs.length)||qs);
-  // A question that leans on the one before it stays right after it.
-  const sets=[];qs.forEach(q=>{if(sets.length&&/\b(?:previous|preceding|last) question\b|\b(?:the|same|this) (?:scenario|case|passage|example|company|situation|table|figure) (?:above|as above|from above|as before)\b|\bquestion above\b|\b(?:same|above|previous|preceding) (?:scenario|case|passage|situation)\b/i.test(q.text))sets.at(-1).push(q);else sets.push([q])});
+  const old=attempts(tid),by=new Map([...old].reverse().flatMap(a=>a.qs.map(q=>[q.id,q]))),ids=l=>l.map(q=>q.id).join();
+  const mix=l=>{
+    const here=new Set(l.map(q=>q.id)),seen=ids(old.map(a=>a.qs.filter(q=>here.has(q.id))).find(x=>x.length===l.length)||l),sets=[];
+    // A question that leans on the one before it stays right after it.
+    l.forEach(q=>{if(sets.length&&LEANS.test(q.text))sets.at(-1).push(q);else sets.push([q])});return dealNew(sets,x=>ids(x.flat())===seen).flat()};
   const fix=qs.some(q=>/\b(?:in|from|to|see|of|for) (?:question|Q) ?\d/i.test(q.text));
-  return(fix?sets:dealNew(sets,l=>ids(l.flat())===seen)).flat().map(q=>mixChoices(q,by.get(q.id)?.options));
+  return(fix?qs:[...mix(qs.filter(q=>q.type==='mc')),...mix(qs.filter(q=>q.type!=='mc'))]).map(q=>mixChoices(q,by.get(q.id)?.options));
 }
 const again=(tid,part)=>part||!!attempts(tid).length;
 function begin(test,qs,part){
