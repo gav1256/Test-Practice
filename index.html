@@ -643,7 +643,7 @@ function vTests(){
   return`<section class="hero"><div class="w"><div class="stackv"><h1>${ts.length?'Pick a test and start filling in bubbles':'Turn your notes into a graded test'}</h1>
 <p>${ts.length?'Multiple choice is scored the moment you finish. Short answers are graded by Claude, ChatGPT or Gemini.':'Add your study files or a Gemini notebook and get a test written here, or copy a ready-made prompt into Gemini and load the file it gives you.'}</p>
 <div class="row"><button class="go" data-a="nav" data-v="make">Make a test</button>${ts.length?'':'<button data-a="sample">Try the sample test</button>'}</div></div>${art}</div></section>
-<section class="w sec stackv">${c?`<div class="row"><p><b>In progress:</b> ${e(c.title)}, ${Object.values(c.answers).filter(x=>x.trim()).length} of ${c.qs.length} answered</p><button class="go" data-a="resume">Continue</button><button class="q" data-a="drop">Discard</button></div>`:''}
+<section class="w sec stackv">${c?`<div class="row"><p><b>${c.paused?'Paused':'In progress'}:</b> ${e(c.title)}, ${Object.values(c.answers).filter(x=>x.trim()).length} of ${c.qs.length} answered</p><button class="go" data-a="resume">Continue</button><button class="q" data-a="drop">Discard</button></div>`:''}
 <h2>My tests</h2>${!loaded&&!ts.length?'<p class="soft">Loading your tests…</p>':offline?'<p class="soft">Your saved tests can’t be reached right now, so this list may be out of date.</p>':''}
 ${loaded&&!ts.length?'<p class="soft">Tests you load will be listed here with your scores.</p>':''}
 ${[...new Set(ts.map(klass))].sort(alpha).map((c,_,cl)=>`${cl.length>1?`<h3 style="padding-top:14px">${e(c)}</h3>`:''}<ul class="tests">${ts.filter(t=>klass(t)===c).map(t=>{const as=attempts(t.id),mc=t.qs.filter(q=>q.type==='mc').length;return`<li><div><h3>${e(t.title)}</h3><p class="soft">${e(klass(t))}${sub(t)===DS?'':', '+e(show(sub(t)))}. ${mc} multiple choice, ${t.qs.length-mc} short answer, ${pl(r1(pts(t.qs)),'point')}${as.length?`. Last score <b>${pct(as.find(a=>!a.part)||as[0])}%</b>`:''}</p></div>
@@ -735,9 +735,11 @@ async function check(id){
 const fbBar=()=>`<div class="row" style="margin-top:14px" role="group" aria-label="When to show results"><b>Show results</b><button data-a="fb" data-v="now" aria-pressed="${U.fb==='now'}">After each question</button><button data-a="fb" data-v="end" aria-pressed="${U.fb!=='now'}">At the end</button></div>`;
 function vTake(){
   const c=U.cur;if(!c)return gone();
+  // While paused, the questions, choices and answers are not on the page at all.
+  if(c.paused)return`<section class="w sec stackv"><h1>${e(c.title)}</h1><h2>Paused</h2><p>The questions are hidden and the clock is stopped. ${answered(c)} of ${c.qs.length} answered so far, and your answers are saved.</p><p id="clock" class="soft"></p><div class="row"><button class="go" id="unpause" data-a="unpause">Show questions and continue</button><button class="q" data-a="nav" data-v="tests">Leave</button></div></section>`;
   return`<div class="w sec"><div class="take"><div><h1>${e(c.title)}</h1><p class="soft" style="margin-top:8px">${pl(c.qs.length,'question')}, ${pl(r1(pts(c.qs)),'point')}. Your answers are kept in this browser if you leave.</p>${c.paper?paperNote(c):fbBar()}
 ${c.qs.map((q,i)=>vQ(c,q,i)).join('')}
-<div class="bar"><b id="cnt">${answered(c)} of ${c.qs.length} answered</b><span id="clock"></span><button class="q r" data-a="nav" data-v="tests">Leave</button><button class="go" data-a="finish">Finish and grade</button></div></div>
+<div class="bar"><b id="cnt">${answered(c)} of ${c.qs.length} answered</b><span id="clock"></span>${c.paper?'':'<button class="r" data-a="pause">Pause</button>'}<button class="q ${c.paper?'r':''}" data-a="nav" data-v="tests">Leave</button><button class="go" data-a="finish">Finish and grade</button></div></div>
 <aside class="sheet" id="sheet" aria-label="Answer sheet">${sheet(c)}</aside></div></div>`;
 }
 const openShort=a=>a.qs.map((q,i)=>({q,n:i+1,a:(a.answers[q.id]||'').trim()})).filter(x=>x.q.type!=='mc'&&!a.scores[x.q.id]);
@@ -764,7 +766,7 @@ ${show.map(q=>{const i=a.qs.indexOf(q),s=a.scores[q.id],v=(a.answers[q.id]||'').
 function render(){
   clearInterval(tick);const v=U.view;app.innerHTML=({tests:vTests,make:vMake,plan:vPlan,classes:vClasses,class:vClass,chat:vChat,accounts:vAcc,edit:vEdit,take:vTake,paper:vPaper,result:vResult}[v]||vTests)();
   for(const n of['tests','chat','make','classes','accounts'])$('nav-'+n).toggleAttribute('aria-current',false),(['plan','class'].includes(v)?'classes':v)===n&&$('nav-'+n).setAttribute('aria-current','page');
-  if(v==='take'&&U.cur){const f=()=>{const c=U.cur,k=$('clock');if(!c||!k||c.paper)return;const el=Date.now()-c.started,l=c.limit*60000;k.textContent=l?el<l?dur(l-el)+' left':'Time is up, '+dur(el-l)+' over':dur(el);k.className=l&&el>l?'err':'soft'};f();tick=setInterval(f,1000)}
+  if(v==='take'&&U.cur){const f=()=>{const c=U.cur,k=$('clock');if(!c||!k||c.paper)return;const el=(c.paused||Date.now())-c.started,l=c.limit*60000;k.textContent=l?el<l?dur(l-el)+' left':'Time is up, '+dur(el-l)+' over':dur(el);k.className=l&&el>l?'err':'soft'};f();tick=setInterval(f,1000)}
 }
 /* ---------- actions ---------- */
 function begin(test,qs,part){
@@ -1239,7 +1241,7 @@ function gapSet(pick,msg){const c=U.id,was=classPlan(c),had=new Set(Object.keys(
 const act={
   clauth:async()=>{try{await LOC.api('claudelogin')}catch(x){accMsg=x.message}accLoad()},clinst:async()=>{try{await LOC.api('claudeinstall')}catch(x){accMsg=x.message}accLoad()},nbcheck:()=>accNb(),
   chatsay:d=>chatSend(d.t),stopchat:()=>chatBusy?.ctl.abort(),chatnew(){const was=[U.chat,U.chatTest];U.chat=[];U.chatTest='';keepUI();render();toast('Chat cleared.',()=>{[U.chat,U.chatTest]=was;keepUI();render()})},chatundo(d){const t=chatUndo[d.u];delete chatUndo[d.u];put('tests',t);U.chat=[...U.chat,{t:'Your test is back to how it was.',test:t.id}];keepUI();render();chatEnd()},tomake(){U.way='files';go('make')},
-  nav:d=>go(d.v),resume:()=>go('take'),drop(){const c=U.cur;U.cur=null;keepUI();render();toast('Unfinished test discarded.',()=>{U.cur=c;keepUI();render()})},
+  nav:d=>go(d.v),resume:()=>go('take'),pause(){const c=U.cur;if(!c||c.paused)return;c.paused=Date.now();c.at=scrollY;go('take');$('unpause')?.focus()},unpause(){const c=U.cur;if(!c?.paused)return;c.started+=Date.now()-c.paused;const y=c.at||0;delete c.paused;delete c.at;go('take');scrollTo({top:y,behavior:'instant'})},drop(){const c=U.cur;U.cur=null;keepUI();render();toast('Unfinished test discarded.',()=>{U.cur=c;keepUI();render()})},
   sample(){const p=parseTest(SAMPLE),t={id:uid(),title:p.title,class:SC,subject:'Cells and energy',qs:p.qs,limit:0,updated:Date.now()};put('tests',t);begin(t,t.qs)},
   print:d=>printAsk(d.id),paper(d){if(U.id!==d.id||!shots.length){shots.forEach(x=>URL.revokeObjectURL(x.url));shots=[]}shotMsg='';U.shotFor=prints(d.id)[0]?.id||'now';U.shotReply='';go('paper',d.id)},
   morephotos(){const c=U.cur;U.shotFor=c.paper;shotMsg='';go('paper',c.testId)},rmshot(d){URL.revokeObjectURL(shots[d.i].url);shots.splice(d.i,1);render()},readshots:d=>readShots(d.w),stopshots:()=>shotCtl?.abort(),
