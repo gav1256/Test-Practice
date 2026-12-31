@@ -1264,7 +1264,7 @@ async function makeTest(w){
   for(let i=0;i<jobs.length;i++){
     const mine=uniq(plan.slice(at,at+jobs[i][0]+jobs[i][1])).map(t=>findFor(c,sb,t)),tp={...topicPack(plan.slice(at,at+=jobs[i][0]+jobs[i][1]),stat),...fix};let W=120000,pr;for(;;){pr=filesPrompt(m,...jobs[i],windowOf(exam,i,jobs.length,W*.4),windowOf(syl,0,1,W*.15),[map&&`## How the class's files fit together\n${map}`,added,passages(nl,ask?.at?.length?[{...ask,name:'',find:[]},...mine]:mine,W)??windowOf(notes,i,jobs.length,W)].filter(Boolean).join('\n\n'),[...avoid,...qs.map(q=>q.text)].slice(-150),tp);if(new Blob([pr]).size<25e4||W<9000)break;W*=.75}
     say(`Writing questions: ${qs.length} of ${want} done. You can leave this page open and wait.`);
-    const prog=n=>say(`Writing questions: ${Math.min(want,qs.length+n)} of ${want}`),text=w==='gpt'?await askGpt(pr,ctl.signal,prog):(await sample(pr,{cache:false,signal:ctl.signal,onText:({text})=>prog((text.match(/^Q\d+ \[/gm)||[]).length)})).text;
+    const prog=n=>say(`Writing questions: ${Math.min(want,qs.length+n)} of ${want}`),text=w==='gpt'?await askGpt(pr,ctl.signal,prog):(await sample(pr,{cache:false,signal:ctl.signal,...(LOC?{effort:'medium'}:{}),onText:({text})=>prog((text.match(/^Q\d+ \[/gm)||[]).length)})).text;
     const p=parseTest(text);title=title||(p.title==='Imported test'?'':p.title);
     if(mix&&!stat.length)p.qs.forEach(q=>{const x=q.topic.match(/^(.+?)\s+>/);if(x&&!fix.subs.some(y=>key(y)===key(x[1]))&&fix.subs.length<12)fix.subs=[...fix.subs,x[1]]});
     qs.push(...p.qs.filter(q=>!problems({qs:[q],end:null}).length).slice(0,jobs[i][0]+jobs[i][1]));

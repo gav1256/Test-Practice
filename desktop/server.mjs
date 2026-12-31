@@ -70,14 +70,14 @@ function claudeInstall() {
   background('install', 'powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', 'irm https://claude.ai/install.ps1 | iex'], 'Claude Code could not be installed. Check your internet connection and try again.'); return {};
 }
 let asking = 0;
-function askClaude({ prompt, images = [], model }, emit, signal) {
+function askClaude({ prompt, images = [], model, effort }, emit, signal) {
   return new Promise((done, no) => {
     const exe = findClaude(); if (!exe) return no(say('signed_out', 'Claude isn’t connected yet. Open Accounts and choose Connect Claude.'));
     if (typeof prompt !== 'string' || !prompt.trim() || !Array.isArray(images) || images.length > 10) return no(say('bad_request', 'That request could not be sent.'));
     const pics = images.map((x) => /^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(x)); if (pics.includes(null)) return no(say('bad_request', 'Those pictures could not be sent.'));
     const p = spawn(exe, ['-p', '--model', MODELS.includes(model) ? model : 'sonnet', '--tools', '', '--strict-mcp-config', '--setting-sources', 'project', '--disable-slash-commands', '--no-session-persistence',
       '--system-prompt', 'You help a student study, inside a practice test app. Do exactly what the message asks and reply with only what it asks for.',
-      '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages'], { env: cleanEnv(), cwd: REST, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+      '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages'], { env: { ...cleanEnv(), ...(['low', 'medium', 'high'].includes(effort) ? { CLAUDE_CODE_EFFORT_LEVEL: effort } : {}) }, cwd: REST, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     let text = '', res = null, err = '', kind = ''; asking++;
     const kill = () => p.kill(); signal.addEventListener('abort', kill, { once: true });
     readline.createInterface({ input: p.stdout }).on('line', (l) => {
