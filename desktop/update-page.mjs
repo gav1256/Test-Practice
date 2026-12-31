@@ -11,5 +11,6 @@ swap(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis[^>]*>/, '<link re
 s = s.replace(/<link rel="preconnect"[^>]*>\n?/g, '');
 swap('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/', '/lib/'); swap('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/', '/lib/');
 if (!old.includes('%PT_UI%')) throw new Error('This Practice Test is too old for this update.');
+const lib = path.join(path.dirname(to), 'lib', 'local.js'); fs.writeFileSync(lib + '.new', fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'local.js'), 'utf8').replace(/\r\n/g, '\n')); fs.renameSync(lib + '.new', lib); // its bridge to this computer
 fs.writeFileSync(to + '.new', s); fs.renameSync(to + '.new', to);
 console.log('Page updated. sha256', crypto.createHash('sha256').update(s).digest('hex'));

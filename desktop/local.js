@@ -7,7 +7,7 @@ const api = async (n, b = {}) => { let r; try { r = await (await fetch('/api/' +
 const url = (b) => new Promise((r, j) => { const f = new FileReader(); f.onload = () => r(f.result); f.onerror = j; f.readAsDataURL(b); });
 async function sample(input, o = {}) {
   const prompt = typeof input === 'string' ? input : input.map((m) => `${m.role === 'user' ? 'Student' : 'You'}: ${m.content}`).join('\n\n');
-  const body = JSON.stringify({ prompt, images: await Promise.all((o.images || []).map(url)), model: claude.local.model });
+  const body = JSON.stringify({ prompt, images: await Promise.all((o.images || []).map(url)), model: o.modelTier === 'quick' ? 'haiku' : claude.local.model });
   let r; try { r = await fetch('/api/ask', { method: 'POST', headers: H, body, signal: o.signal }); } catch { throw o.signal?.aborted ? { code: 'cancelled', message: 'Stopped.' } : bad(gone); }
   if (!r.ok) throw bad((await r.json().catch(() => ({}))).error || gone);
   const rd = r.body.pipeThrough(new TextDecoderStream()).getReader(); let buf = '', text = '';
