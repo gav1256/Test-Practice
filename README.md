@@ -34,7 +34,7 @@ The practice exams and the syllabus of a class decide its subjects and topics. A
 
 Each class chooses what its practice exam is for. **Format and difficulty only** (the usual one): questions look like the exam, the class's slides decide the topics (or its notes, if there are no slides), and nothing counts as missing. **Also for what's covered**: the rules above, with the missing-information check. It can be changed on the class page and under Make a test.
 
-The first test or check reads every file once and keeps a directory with it: what each part explains, and which files belong to which chapter. A smaller model does the reading, and the model you chose works out how the files fit together, judges what is missing and writes the test. Only new files are read later. `desktop/try-directory.mjs` tries it on an installed copy without changing anything there.
+The first test or check reads every file once and keeps a directory with it: what each part explains, and which files belong to which chapter. The model you chose works out how the files fit together, judges what is missing and writes the test. Only new files are read later. `desktop/try-directory.mjs` tries it on an installed copy without changing anything there.
 
 **Update notebooks** looks through the Gemini notebooks already in your classes and brings in sources added since.
 
