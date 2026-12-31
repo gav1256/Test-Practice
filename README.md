@@ -28,6 +28,10 @@ Opened as a plain file in a browser, everything works except the Claude buttons,
 
 To build it, run `desktop/build.sh <output folder>` on Linux. It is made for one person's own use with their own accounts.
 
+## What a test covers
+
+The practice exams and the syllabus of a class decide its subjects and topics. A topic is either covered or not, so how often it comes up or how many pages of notes it has makes no difference, and every covered topic gets an equal share of questions. Class notes only supply the facts. The app also compares the practice exams with the notes, and asks for a file when a question needs a concept the notes never teach. A new example of a taught concept doesn't count as missing.
+
 ## ChatGPT connector
 
 `connector/` is a small add-on for the Claude desktop app that lets the page use your own ChatGPT Plus or Pro plan, with no API key. It uses OpenAI's [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) flow for open source local tools.
