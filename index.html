@@ -216,6 +216,7 @@ END: ${n}
 RULES FOR THE FORMAT
 - Number the questions Q1 to Q${n} with no gaps, and leave one blank line between questions.
 - On a multiple choice ANSWER line put only the letter.
+- Nowhere else name a choice by its letter or place, because the choices get mixed up on a retake: in explanations and choices, use its words.
 - The last line is END: ${n}. Before you finish, count the questions and check that each one has an ANSWER line and a TOPIC line.${topicRules(tp)}`;
 }
 const avoidText=a=>a.length?`\n\nALREADY USED\nDo not repeat or lightly reword any of these:\n${a.map(s=>'- '+s.replace(/\s+/g,' ').slice(0,160)).join('\n')}`:'';
@@ -395,7 +396,10 @@ let T={},A={},R={},P={},Q={},busyAI=null,planMsg='',gen=null,srcMsg='',pend=ls.g
 const LOC=window.claude?.local||null;let sample=null,downloads=null,mcp=null,gpt={on:false,email:'',busy:''},imp=null,grading=null,gmsg='',tick=0,uiT=0;
 const keepUI=()=>{clearTimeout(uiT);uiT=setTimeout(()=>ls.set('ui',U),200)};
 addEventListener('pagehide',()=>ls.set('ui',U));
-function remap(){T={...base.tests};A={...base.attempts};R={...base.sources};P={...base.plans};Q={...base.papers};for(const[k,v]of Object.entries(pend)){const[c,id]=k.split('/'),m={tests:T,attempts:A,sources:R,plans:P,papers:Q}[c];if(v)m[id]=v;else delete m[id]}}
+// Retakes of missed questions used to be saved under the result they came from. They belong to its test.
+const rootTest=id=>{for(let i=0;i<20&&!T[id]&&A[id];i++)id=A[id].testId;return id};
+function remap(){T={...base.tests};A={...base.attempts};R={...base.sources};P={...base.plans};Q={...base.papers};for(const[k,v]of Object.entries(pend)){const[c,id]=k.split('/'),m={tests:T,attempts:A,sources:R,plans:P,papers:Q}[c];if(v)m[id]=v;else delete m[id]}
+  for(const a of Object.values(A)){const t=rootTest(a.testId);if(t!==a.testId)A[a.id]={...a,testId:t}}if(U.cur)U.cur.testId=rootTest(U.cur.testId)}
 function put(c,o){pend[c+'/'+o.id]=JSON.parse(JSON.stringify(o));ls.set('pending',pend);remap();flush(c+'/'+o.id)}
 function del(c,id){pend[c+'/'+id]=null;ls.set('pending',pend);remap();flush(c+'/'+id)}
 async function flush(k){
@@ -967,17 +971,17 @@ async function report(id){
     if(newKey)did.push(`Correct answer changed from ${q.answer||'none'} to ${newKey}`);
     if(s&&sc!==null&&sc!==s.s)did.push(`Your score changed from ${s.s} to ${sc} of ${q.points}`);else sc=null;
     // The test keeps the corrected question for next time, unless it was edited by hand since.
-    const T0=T[tid],q0=T0?.qs.find(x=>x.id===id),n=o.question,mine=q0&&q0.text===q.text&&JSON.stringify(q0.options)===JSON.stringify(q.options);let q1=null;
+    const T0=T[tid],q0=T0?.qs.find(x=>x.id===id),n=o.question,same=(x,y)=>x.text===y.text&&JSON.stringify([...x.options].sort())===JSON.stringify([...y.options].sort()),mine=q0&&same(q0,q);let q1=null,why='';
     if(yes&&mine){
-      if(n&&typeof n==='object'){const y={...q0,text:tx(n.text),why:tx(n.why)||q0.why,...(mc?{options:(Array.isArray(n.options)?n.options:[]).map(v=>tx(v).replace(/^[A-H][).]\s+/,'')),answer:tx(n.answer).charAt(0).toUpperCase()}:{answer:tx(n.answer)||q0.answer,rubric:tx(n.rubric)||q0.rubric})};if(y.text&&(!mc||y.options.length>1&&y.options.length<=8&&y.options.every(Boolean)&&L.slice(0,y.options.length).includes(y.answer))&&!problems({qs:[y],end:null}).length)q1=y}
-      if(!q1&&newKey)q1={...q0,answer:newKey,why:''};
+      if(n&&typeof n==='object'){const y={...q0,text:tx(n.text),why:tx(n.why)||q0.why,...(mc?{options:(Array.isArray(n.options)?n.options:[]).map(v=>tx(v).replace(/^[A-H][).]\s+/,'')),answer:tx(n.answer).charAt(0).toUpperCase()}:{answer:tx(n.answer)||q0.answer,rubric:tx(n.rubric)||q0.rubric})};if(y.text&&(!mc||y.options.length>1&&y.options.length<=8&&y.options.every(Boolean)&&L.slice(0,y.options.length).includes(y.answer))&&!problems({qs:[y],end:null}).length){q1=mc&&same(y,q0)&&reorder(y,q0.options)||y;if(mc?same(y,q):y.text===q.text)why=mc?reorder(y,q.options)?.why||'':y.why||''}}
+      if(!q1&&newKey)q1={...q0,answer:L[q0.options.indexOf(q.options[L.indexOf(newKey)])],why:''};
       if(q1&&JSON.stringify(q1)===JSON.stringify(q0))q1=null}
     if(q1)did.push('Question corrected in the test, for the next time you take it');
     const les=yes&&tx(o.lesson).slice(0,300),L0=classPlan(k)?.lessons||[];if(les)did.push('Remembered for later tests: '+les);if(yes&&!did.length)did.push('Nothing in the test needed to change');
     delete rp[id];
     if(q1)put('tests',{...T0,qs:T0.qs.map(x=>x.id===id?q1:x),updated:Date.now()});
     if(les)savePlan(sid(k,''),{lessons:[...L0,{id:uid(),t:les,...(o.all===true?{all:1}:{}),at:Date.now()}].slice(-60)});
-    const why=q1&&q1.text===q.text&&JSON.stringify(q1.options)===JSON.stringify(q.options)&&q1.why||'';
+    if(!q1)why='';
     repEdit(cid,id,(x,m)=>{x.rep=[...(x.rep||[]),{me:1,t},{v:o.verdict,t:tx(o.say).slice(0,2000),by,did}].slice(-12);if(newKey){x.answer=newKey;x.why=why}else if(why)x.why=why;if(sc!==null)m[id]={...m[id],s:sc}});
     if(newKey||q1||les||sc!==null)toast(sc!==null?`Question fixed. Your score is now ${sc} of ${q.points}.`:'Changes made.',()=>{
       if(q1&&T[tid])put('tests',{...T[tid],qs:T[tid].qs.map(x=>x.id===id?q0:x)});if(les)savePlan(sid(k,''),{lessons:L0});
@@ -1044,8 +1048,36 @@ function render(){
   if(v==='take'&&U.cur){const f=()=>{const c=U.cur,k=$('clock');if(!c||!k||c.paper)return;const el=(c.paused||Date.now())-c.started,l=c.limit*60000;k.textContent=l?el<l?dur(l-el)+' left':'Time is up, '+dur(el-l)+' over':dur(el);k.className=l&&el>l?'err':'soft'};f();tick=setInterval(f,1000)}
 }
 /* ---------- actions ---------- */
+// Retakes: the same questions in a new order, with their choices in a new order too.
+const deal=l=>{l=[...l];for(let i=l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[l[i],l[j]]=[l[j],l[i]]}return l};
+const dealNew=(l,seen)=>{let r=l;for(let i=0;i<20;i++){r=deal(l);if(!seen(r))break}return r};
+const NAMED=/\b((?:options?|choices?|answers?)(?: is| are| was)?:? +)(\(?[A-H]\)?(?:(?:, *(?:and |or )?| and | or | & )\(?[A-H]\)?(?![\w'’]))*)(?![\w'’])/gi,CITES=/(^|[^\w'’-])\(?([B-H])(?=[).:,;]|\s+(?:is|are|was|and|or|describes?|refers?|means?|would|fails?|confuses?)\b|$)|\bA(?=[):]|\s+(?:is|are|was|(?:and|or) [B-H])\b)|\b(?:first|second|third|fourth|fifth|last) (?:option|choice|answer)\b/,OFALL=/\b(?:all|none|any|both|neither|either|two) (?:of )?(?:the |these )?(?:above|below|others?|these|options|choices|answers)\b|\b(?:all|none|both|neither) of (?:the above|these|them)\b/i,PAIR=/\b[A-H],? (?:and|or|&) [A-H]\b|\b(?:only|both|neither|either|not) [A-H]\b(?! \w)|^\(?[A-H]\)? only\b/;
+// The same question with its choices in the order given. The marked answer and any letters in the explanation move along. Null when that can't be done safely.
+function reorder(q,ord){
+  if(q.type!=='mc'||ord.length!==q.options.length||new Set(q.options).size!==q.options.length)return null;
+  const at=ord.map(o=>q.options.indexOf(o));if(at.includes(-1)||new Set(at).size!==at.length)return null;
+  if(at.every((v,i)=>v===i))return q;
+  const to=x=>{const i=L.indexOf(x);return i<0||i>=at.length?x:L[at.indexOf(i)]},why=q.why||'',cut=why.replace(NAMED,(m,a,b)=>/\b[a-h]\b/.test(b)?m:' ');
+  if(CITES.test(cut)||q.options.some(o=>PAIR.test(o))||PAIR.test(q.text))return null;
+  return{...q,options:ord,answer:q.answer?to(q.answer):q.answer,...(why?{why:why.replace(NAMED,(m,a,b)=>/\b[a-h]\b/.test(b)?m:a+b.replace(/[A-H]/g,to))}:{})};
+}
+function mixChoices(q,was){
+  if(q.type!=='mc')return q;
+  // "All of the above" and the like stay at the end. Anywhere else, the order is part of the question.
+  let n=q.options.length;while(n&&OFALL.test(q.options[n-1]))n--;
+  const head=q.options.slice(0,n),end=q.options.slice(n);if(n<2||head.some(o=>OFALL.test(o)))return q;
+  const seen=JSON.stringify(was||q.options);return reorder(q,[...dealNew(head,l=>JSON.stringify([...l,...end])===seen),...end])||q;
+}
+function mixUp(qs,tid){
+  const old=attempts(tid),by=new Map([...old].reverse().flatMap(a=>a.qs.map(q=>[q.id,q]))),ids=l=>l.map(q=>q.id).join(),here=new Set(qs.map(q=>q.id)),seen=ids(old.map(a=>a.qs.filter(q=>here.has(q.id))).find(l=>l.length===qs.length)||qs);
+  // A question that leans on the one before it stays right after it.
+  const sets=[];qs.forEach(q=>{if(sets.length&&/\b(?:previous|preceding|last) question\b|\b(?:the|same|this) (?:scenario|case|passage|example|company|situation|table|figure) (?:above|as above|from above|as before)\b|\bquestion above\b|\b(?:same|above|previous|preceding) (?:scenario|case|passage|situation)\b/i.test(q.text))sets.at(-1).push(q);else sets.push([q])});
+  const fix=qs.some(q=>/\b(?:in|from|to|see|of|for) (?:question|Q) ?\d/i.test(q.text));
+  return(fix?sets:dealNew(sets,l=>ids(l.flat())===seen)).flat().map(q=>mixChoices(q,by.get(q.id)?.options));
+}
+const again=(tid,part)=>part||!!attempts(tid).length;
 function begin(test,qs,part){
-  const f=()=>{U.cur={id:uid(),...cs(T[test.id||test.testId]||test),testId:test.id||test.testId,title:test.title,qs:JSON.parse(JSON.stringify(qs.map(q=>{const{rep,ex,...x}=q.rep&&T[test.testId]?.qs.find(y=>y.id===q.id)||q;return x}))),limit:part?0:+test.limit||0,part:!!part,answers:{},flags:{},started:Date.now()};go('take')};
+  const tid=test.testId||test.id,f=()=>{U.cur={id:uid(),...cs(T[test.id||test.testId]||test),testId:tid,title:test.title,qs:JSON.parse(JSON.stringify((l=>again(tid,part)?mixUp(l,tid):l)(qs.map(q=>{const{rep,ex,...x}=q.rep&&T[test.testId]?.qs.find(y=>y.id===q.id)||q;return x})))),limit:part?0:+test.limit||0,part:!!part,answers:{},flags:{},started:Date.now()};go('take')};
   if(U.cur&&answered(U.cur))ask(`<h3>Start a new test?</h3><p>Your unfinished answers for ${e(U.cur.title)} will be discarded.</p>`,'Start new test',f);else f();
 }
 function finish(){
@@ -1180,7 +1212,7 @@ function printAsk(id){
   $('d-no').onclick=()=>d.close();
   $('d-yes').onclick=async()=>{
     const b=$('d-yes'),msg=$('pr-m'),say=x=>{msg.hidden=!x;msg.textContent=x};U.size=$('pr-s').value;keepUI();const part=$('pr-q')?.value==='m',ab='ABCDEFGHJKMNPQRTUVWXY346789',code=[...crypto.getRandomValues(new Uint8Array(4))].map(x=>ab[x%ab.length]).join('');
-    const p={id:code,testId:id,title:t.title,...cs(t),qs:JSON.parse(JSON.stringify(part?m:t.qs)),part,printed:Date.now()};b.disabled=true;say('Making the PDF…');
+    const p={id:code,testId:id,title:t.title,...cs(t),qs:JSON.parse(JSON.stringify(again(id,part)?mixUp(part?m:t.qs,id):t.qs)),part,printed:Date.now()};b.disabled=true;say('Making the PDF…');
     try{const pdf=await makePdf(p,U.size),name=(t.title.replace(/[^\p{L}\p{N}_ -]+/gu,'').trim().slice(0,80)||'practice-test')+' '+code+'.pdf';
       if(downloads)await downloads.save({filename:name,data:pdf});else if(window.claude)throw{code:'unavailable'};else{const l=document.createElement('a');l.href=URL.createObjectURL(pdf);l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),6e4)}
       put('papers',p);prints(id).slice(6).forEach(x=>del('papers',x.id));d.close();toast('PDF saved. Open it to print.')}

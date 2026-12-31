@@ -10,7 +10,7 @@ A one-file web app (`index.html`) for making, taking and grading practice tests.
 - **Study plan.** Every question has a topic. The plan shows which topics are known, almost there, weak or not tested yet, and builds the next test from that: mostly weak spots, then gaps, then a re-check of what you know.
 - **Results when you want them.** Check each answer as you go, or see everything at the end.
 - **Print and check photos.** Save a test as a PDF, fill it in by hand, then add photos or a scan. Claude or ChatGPT reads the bubbles and handwriting, you correct any misreads, and it is graded like any other test. Photos are not saved by the app.
-- **Retake** the whole test or only the questions you missed.
+- **Retake** the whole test or only the questions you missed. The questions and choices come in a new order each time.
 
 ## Running it
 
