@@ -36,6 +36,8 @@ Each class chooses what its practice exam is for. **Format and difficulty only**
 
 The first test or check reads every file once and keeps a directory with it: what each part explains, and which files belong to which chapter. The model you chose works out how the files fit together, judges what is missing and writes the test. Only new files are read later. `desktop/try-directory.mjs` tries it on an installed copy without changing anything there.
 
+Files are sorted into notes, articles, practice exams and syllabus, and any of them can be changed in the file list. **Articles** are extra reading: a question may use one as an example, but no topic, term or answer comes from one.
+
 **Update notebooks** looks through the Gemini notebooks already in your classes and brings in sources added since.
 
 ## ChatGPT connector
