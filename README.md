@@ -30,7 +30,9 @@ To build it, run `desktop/build.sh <output folder>` on Linux. It is made for one
 
 ## What a test covers
 
-The practice exams and the syllabus of a class decide its subjects and topics. A topic is either covered or not, so how often it comes up or how many pages of notes it has makes no difference, and every covered topic gets an equal share of questions. Class notes only supply the facts. The app also compares the practice exams with the notes, and asks for a file when a question needs a concept the notes never teach. A new example of a taught concept doesn't count as missing.
+The practice exams and the syllabus of a class decide its subjects and topics. A topic is either covered or not, so how often it comes up or how many pages of notes it has makes no difference, and every covered topic gets an equal share of questions. Class notes only supply the facts. Before a test is made, the app compares what the exams need with the notes. For each thing the notes never teach, Claude suggests what to add, and you accept or deny each piece or all of them, or add a file instead. Only accepted pieces are used. A new example of a taught concept doesn't count as missing. The check can be turned off under Make a test.
+
+**Update notebooks** looks through the Gemini notebooks already in your classes and brings in sources added since.
 
 ## ChatGPT connector
 
