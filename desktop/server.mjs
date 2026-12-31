@@ -95,7 +95,10 @@ function askClaude({ prompt, images = [], model, effort }, emit, signal) {
       asking--; signal.removeEventListener('abort', kill);
       if (signal.aborted) return no(say('cancelled', 'Stopped.'));
       const why = `${kind} ${res?.is_error ? res.result || (res.errors || []).join(' ') : ''} ${res ? '' : err}`;
-      if (res && !res.is_error && (res.result || text)) return done(res.result || text);
+      if (res && !res.is_error && (res.result || text)) {
+        const n = res.usage || {}; log(`claude used: ${model || 'sonnet'} read ${(n.input_tokens || 0) + (n.cache_creation_input_tokens || 0) + (n.cache_read_input_tokens || 0)} wrote ${n.output_tokens || 0} tokens, worth $${(+res.total_cost_usd || 0).toFixed(3)} at API prices`);
+        return done(res.result || text);
+      }
       log(`claude failed (${c}): ${why.trim().slice(0, 500)}`);
       if (/authentication|not logged in|\/login|oauth|401/i.test(why)) return no(say('signed_out', 'Your Claude sign-in is missing or ended. Open Accounts and choose Connect Claude.'));
       if (/rate_limit|usage limit|session limit|weekly limit|hit your|429/i.test(why)) return no(say('rate_limited', 'You have reached a Claude usage limit for now. Try again later, or use ChatGPT.'));

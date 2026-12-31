@@ -38,6 +38,14 @@ The first test or check reads every file once and keeps a directory with it: wha
 
 Files are sorted into notes, articles, practice exams and syllabus, and any of them can be changed in the file list. **Articles** are extra reading: a question may use one as an example, but no topic, term or answer comes from one.
 
+**Explain** gives a short lesson on what a question tests, from the class's own files, with one example when it helps. It is there once the answer is showing, and the explanation is kept with the result.
+
+**Flag a problem** appears on a question once its answer is showing. You say what is wrong, and the AI checks the question against your files and agrees, partly agrees or disagrees, with its reason. When it agrees at all, it corrects the question, the answer and your score where they were wrong, and keeps a short lesson that later tests and grading follow. The lessons are listed on the class page and can be removed.
+
+**I guessed** can be set on a question while answering or on the result. A guessed right answer keeps its points, but its topic doesn't count as known and comes up again until two later answers on it are right without guessing.
+
+**Dark mode** is in the top bar. In the desktop program, `My data/log.txt` notes how many tokens each request to Claude used.
+
 **Update notebooks** looks through the Gemini notebooks already in your classes and brings in sources added since.
 
 ## ChatGPT connector
