@@ -20,11 +20,11 @@ Opened as a plain file in a browser, everything works except the Claude buttons,
 
 ## The Windows program
 
-`desktop/` turns the same page into a program that runs on your own computer, with one start file, `Start Practice Test.cmd`. It carries its own copy of Node, Python, the page and its libraries, so nothing else has to be installed except Claude Code, which the program can install for you.
+`desktop/` turns the same page into a desktop app for Windows, with its own window, name and icon (built on Electron). It puts a shortcut on the desktop the first time it opens. It carries its own copy of Python, the page and its libraries, so nothing else has to be installed except Claude Code, which the program can install for you.
 
 - **Accounts:** each one is connected once, on the Accounts page. Claude is reached through your own installed copy of Claude Code, signed in with your own plan. ChatGPT and the Gemini notebook reader work the same way as in the add-ons below, which the program doesn't need.
 - **Chat:** tell Claude how you want the test. It changes the settings, makes the test, and can change it afterwards.
-- **Data:** tests, results and study files are plain files in `My data`, next to the start file. The program only answers to its own window on your own computer.
+- **Data:** tests, results and study files are plain files in `My data`, in the program's folder. The program only answers to its own window on your own computer.
 
 To build it, run `desktop/build.sh <output folder>` on Linux. It is made for one person's own use with their own accounts.
 

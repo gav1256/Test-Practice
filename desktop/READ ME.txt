@@ -1,6 +1,8 @@
 PRACTICE TEST
 
-To open it: double-click "Start Practice Test".
+To open it: double-click "Practice Test" on your desktop.
+(Or "Start Practice Test" in this folder. It makes the shortcut the
+first time it runs.)
 To close it: close its window. It stops by itself a moment later.
 
 The first time, open Accounts and connect Claude. ChatGPT and Gemini

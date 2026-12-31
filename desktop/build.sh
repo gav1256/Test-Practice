@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
-# Puts the Windows program together in $1. Downloads the official Node, Python and library files.
+# Puts the Windows program together in $1. Downloads the official Electron, Python and library files.
 # Needs: bash, curl, uv, npm, python3. Nothing here runs on the user's computer.
 set -euo pipefail
-OUT=$1; HERE=$(cd "$(dirname "$0")" && pwd); REPO=$HERE/..; NODE=v26.15.1; PY=cpython-3.12-windows-x86_64-none
+OUT=$1; HERE=$(cd "$(dirname "$0")" && pwd); REPO=$HERE/..; EL=45.8.3; PY=cpython-3.12-windows-x86_64-none
 W=${PT_CACHE:-$(mktemp -d)}; mkdir -p "$W" "$OUT/app/lib"
-[ -f "$W/node.exe" ] || curl -fsSL -o "$W/node.exe" https://nodejs.org/dist/$NODE/win-x64/node.exe
-echo "$(curl -fsSL https://nodejs.org/dist/$NODE/SHASUMS256.txt | awk '$2=="win-x64/node.exe"{print $1}')  $W/node.exe" | sha256sum -c -
-cp "$W/node.exe" "$HERE"/{server,start}.mjs "$REPO/connector/server/chatgpt.mjs" "$OUT/app/"
+Z=electron-v$EL-win32-x64.zip; R=https://github.com/electron/electron/releases/download/v$EL
+[ -f "$W/$Z" ] || curl -fsSL -o "$W/$Z" $R/$Z
+(cd "$W"; curl -fsSL $R/SHASUMS256.txt | grep -E " \*?$Z\$" | sha256sum -c -)
+# The app window: Electron with this program's own name and icon
+unzip -qo "$W/$Z" -d "$OUT/app"; find "$OUT/app/locales" -type f ! -name en-US.pak -delete; rm "$OUT/app/resources/default_app.asar"
+mkdir -p "$OUT/app/resources/app"; cp "$HERE"/app/* "$OUT/app/resources/app/"
+mkdir -p "$W/brand"; (cd "$W/brand"; [ -d node_modules/resedit ] || npm i --prefix . --silent --no-save --ignore-scripts resedit@3.1.1)
+cp "$HERE/brand.mjs" "$W/brand/"; node "$W/brand/brand.mjs" "$OUT/app/electron.exe" "$HERE/icon.ico" "$OUT/app/Practice Test.exe"; rm "$OUT/app/electron.exe"
+cp "$HERE/server.mjs" "$REPO/connector/server/chatgpt.mjs" "$OUT/app/"
 cp "$REPO/notebooks/server/main.py" "$OUT/app/notebooks.py"; cp "$HERE/local.js" "$OUT/app/lib/"; cp "$HERE/Start Practice Test.cmd" "$HERE/READ ME.txt" "$OUT/"
 # The page, with its libraries and fonts beside it instead of on the web
 (cd "$W"; [ -d node_modules/pdfjs-dist ] || npm i --silent --no-save --ignore-scripts pdfjs-dist@3.11.174 jszip@3.10.1 @fontsource/barlow@5.2.8 @fontsource/barlow-semi-condensed@5.2.7)
@@ -22,7 +28,7 @@ for fam, name, ws in (('barlow', 'Barlow', (400, 500, 600, 700)), ('barlow-semi-
             rng = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD' if sub == 'latin' else 'U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20AB,U+2113'
             css += f"@font-face{{font-family:'{name}';font-weight:{w};font-display:swap;src:url({f}) format('woff2');unicode-range:{rng}}}\n"
 (out / 'lib' / 'fonts.css').write_text(css)
-s, n = re.subn(r'<link rel="stylesheet" href="https://fonts\.googleapis[^>]*>', '<link rel="stylesheet" href="/lib/fonts.css">\n<script>window.PT_TOKEN="%PT_TOKEN%"</script><script src="/lib/local.js"></script>', s); assert n == 1
+s, n = re.subn(r'<link rel="stylesheet" href="https://fonts\.googleapis[^>]*>', '<link rel="stylesheet" href="/lib/fonts.css">\n<script>window.PT_TOKEN="%PT_TOKEN%";window.PT_UI="%PT_UI%"</script><script src="/lib/local.js"></script>', s); assert n == 1
 s = re.sub(r'<link rel="preconnect"[^>]*>\n?', '', s)
 for a, b in (('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/', '/lib/'), ('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/', '/lib/')):
     assert s.count(a) == 1; s = s.replace(a, b)

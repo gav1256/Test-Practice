@@ -2,7 +2,7 @@
 {
 const T = window.PT_TOKEN, ID = Math.random().toString(36).slice(2), H = { 'content-type': 'application/json', 'x-pt-token': T, 'x-pt-id': ID };
 const bad = (e) => ({ code: e.code, message: e.message, say: e.message, m: e.message });
-const gone = { code: 'offline', message: 'The program isn’t running. Close this window and double-click Start Practice Test again.' };
+const gone = { code: 'offline', message: 'The program isn’t running. Close this window and open Practice Test again.' };
 const api = async (n, b = {}) => { let r; try { r = await (await fetch('/api/' + n, { method: 'POST', headers: H, body: JSON.stringify(b) })).json(); } catch { throw bad(gone); } if (r.error) throw bad(r.error); return r.ok; };
 const url = (b) => new Promise((r, j) => { const f = new FileReader(); f.onload = () => r(f.result); f.onerror = j; f.readAsDataURL(b); });
 async function sample(input, o = {}) {
@@ -27,6 +27,14 @@ const downloads = { async save({ filename, data }) { const a = document.createEl
 const mcp = { callTool: async (_, tool, args) => ({ payload: await api('tool', { tool, args }) }) };
 const all = { db, downloads, mcp, sample, user: { id: async () => 'local' } };
 window.claude = { use: async (n) => all[n] ?? null, local: { model: 'sonnet', api } };
+// Settings and the chat are kept with the other data, so they are the same whichever window opens the program.
+const mine = () => Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith('ptg.')).sort().map((k) => [k, localStorage.getItem(k)]));
+if (typeof window.PT_UI !== 'object') window.PT_UI = null; // an older program is still running behind a newer page
+try { if (window.PT_UI) { Object.keys(mine()).forEach((k) => localStorage.removeItem(k)); for (const [k, v] of Object.entries(window.PT_UI)) if (k.startsWith('ptg.')) localStorage.setItem(k, v); } } catch { /* starts with the usual settings */ }
+let kept = window.PT_UI ? JSON.stringify(mine()) : '{}';
+const keepUi = (last) => { const v = mine(), t = JSON.stringify(v); if (t === kept) return; kept = t; const b = JSON.stringify({ v }); return fetch('/api/ui', { method: 'POST', headers: H, body: b, keepalive: !!last && b.length < 6e4 }).catch(() => { kept = ''; }); };
+setInterval(keepUi, 1000); addEventListener('pagehide', () => keepUi(true));
+window.ptSave = async () => { await new Promise((r) => setTimeout(r, 250)); await keepUi(true); }; // the app window waits for this before it closes
 let miss = 0; const es = new EventSource(`/api/live?t=${encodeURIComponent(T)}&id=${ID}`);
 es.onopen = () => { miss = 0; }; es.onmessage = (e) => { const { c } = JSON.parse(e.data); watch[c]?.load?.().catch(() => {}); };
 es.onerror = () => { if (es.readyState !== 2 && ++miss < 3) return; es.close(); const d = document.createElement('div'); d.setAttribute('role', 'alert'); d.style.cssText = 'position:fixed;inset:auto 0 0;padding:16px 24px;background:#1f2429;color:#fff;font:600 16px Barlow,sans-serif;z-index:99'; d.textContent = gone.message + ' Your saved work is safe.'; document.body.append(d); };

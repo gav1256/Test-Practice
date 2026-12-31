@@ -11,6 +11,7 @@ import { spawn, execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as gpt from './chatgpt.mjs';
 
+delete process.env.ELECTRON_RUN_AS_NODE; // set by the app window to start this file, and not meant for other programs
 const HERE = path.dirname(fileURLToPath(import.meta.url)), WIN = process.platform === 'win32';
 const DATA = process.env.PT_DATA || path.join(HERE, '..', 'My data'), PORT = +process.env.PT_PORT || 47831, IDLE = +process.env.PT_IDLE || 25000;
 const TOKEN = crypto.randomBytes(24).toString('base64url'), COLS = ['tests', 'attempts', 'sources', 'plans', 'papers'], MODELS = ['sonnet', 'opus', 'haiku'];
@@ -136,7 +137,11 @@ const tell = (o, not) => live.forEach((x) => x.id !== not && x.s.write(`data: ${
 function rest() { clearTimeout(idle); idle = setTimeout(() => { if (live.size) return; if (asking) return rest(); quit(); }, IDLE); }
 function quit() { try { nb?.kill(); } catch { /* already gone */ } Promise.allSettled([...chain.values()]).then(() => process.exit(0)); }
 const body = async (q) => { const b = []; let n = 0; for await (const c of q) { n += c.length; if (n > 80e6) throw say('too_long', 'That was too large to send.'); b.push(c); } return b.length ? JSON.parse(Buffer.concat(b)) : {}; };
+const UI = path.join(DATA, 'settings.json');
+const uiText = () => { try { return JSON.stringify(JSON.parse(fss.readFileSync(UI, 'utf8'))).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ''); } catch { return 'null'; } };
+async function saveUi({ v }) { if (!v || typeof v !== 'object') throw say('bad_request', 'Nothing to save.'); const t = UI + '.tmp'; fss.writeFileSync(t, JSON.stringify(v)); fss.renameSync(t, UI); return {}; }
 const API = {
+  ui: saveUi,
   get: async ({ c }) => readAll(c),
   set: async ({ c, id, v }, from) => { if (!v || typeof v !== 'object') throw say('bad_request', 'Nothing to save.'); await write(c, id, v); tell({ c }, from); return {}; },
   del: async ({ c, id }, from) => { await write(c, id, null); tell({ c }, from); return {}; },
@@ -149,7 +154,7 @@ const srv = http.createServer(async (q, s) => {
     // Only this computer's own address is answered, so another website can't reach the program through the browser.
     if (![`127.0.0.1:${port}`, `localhost:${port}`].includes(q.headers.host) || (q.headers.origin && ![`http://127.0.0.1:${port}`, `http://localhost:${port}`].includes(q.headers.origin))) { head(403, 'text/plain'); return s.end('No'); }
     if (u.pathname === '/ping') return json(200, { app: 'practice-test' });
-    if (q.method === 'GET' && u.pathname === '/') { head(200, TYPES['.html'], { 'content-security-policy': CSP }); return s.end((await fs.readFile(path.join(HERE, 'index.html'), 'utf8')).replace('%PT_TOKEN%', TOKEN)); }
+    if (q.method === 'GET' && u.pathname === '/') { head(200, TYPES['.html'], { 'content-security-policy': CSP }); return s.end((await fs.readFile(path.join(HERE, 'index.html'), 'utf8')).replace('%PT_TOKEN%', TOKEN).replace('"%PT_UI%"', uiText)); }
     if (q.method === 'GET' && /^\/lib\/[\w.-]+$/.test(u.pathname)) { const f = path.join(HERE, 'lib', path.basename(u.pathname)); const b = await fs.readFile(f).catch(() => null); if (!b) { head(404, 'text/plain'); return s.end(); } head(200, TYPES[path.extname(f)] || 'application/octet-stream'); return s.end(b); }
     if ((q.headers['x-pt-token'] || u.searchParams.get('t')) !== TOKEN) return json(403, { error: { code: 'stale', message: 'Reload this page.' } });
     if (u.pathname === '/api/live') { head(200, 'text/event-stream'); s.write(': hi\n\n'); const me = { s, id: u.searchParams.get('id') }; live.add(me); clearTimeout(idle); s.on('close', () => { live.delete(me); if (!live.size) rest(); }); return; }
