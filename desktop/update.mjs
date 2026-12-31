@@ -11,11 +11,14 @@ if (!fs.existsSync(path.join(APP, 'server.mjs')) || !fs.existsSync(path.join(APP
 const EL = '45.8.3', GET = [
   [`https://github.com/electron/electron/releases/download/v${EL}/electron-v${EL}-win32-x64.zip`, 'sha256', '7NF3BxpFHJaVFsyUUYfqHJ3NXJWATIUggejTaplMdgA='],
   ['https://registry.npmjs.org/resedit/-/resedit-3.1.1.tgz', 'sha512', 'YP6HNcXm2VIZN9Fl2iq8En3RpEfBFtKY2lKd1HLpnwjokr6nk39pnTO5Eby8OeQVjhRI4qZeUt4brWf43K/EGg=='], ['https://registry.npmjs.org/pe-library/-/pe-library-2.0.3.tgz', 'sha512', '+iR+uRyBpBfhnxgP2ia1hh1rQ2Gu+TzCV75E0nSql/pWGQw/BwY2QUaOWX8/qIsrQiqVdYaOIIYRfrBuRu4PXw==']];
-const T = fs.mkdtempSync(path.join(os.tmpdir(), 'practice-test-update-')), tar = WIN ? path.join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar', got = [];
+const T = fs.mkdtempSync(path.join(os.tmpdir(), 'practice-test-update-')), tar = WIN ? path.join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar', curl = WIN ? path.join(process.env.SystemRoot, 'System32', 'curl.exe') : 'curl', got = [];
 for (const [url, alg, want] of GET) {
-  const r = await fetch(url); if (!r.ok) throw new Error(`${r.status} for ${url}`); const b = Buffer.from(await r.arrayBuffer());
+  // curl carries on from where it stopped when the connection drops
+  const f = path.join(T, path.basename(url)); let ok = false;
+  for (let i = 0; i < 15 && !ok; i++) { if (i) await new Promise((r) => setTimeout(r, 3000)); try { execFileSync(curl, ['-fsSL', '-C', '-', '--connect-timeout', '20', '--speed-limit', '1000', '--speed-time', '30', '-o', f, url], { stdio: 'inherit' }); ok = true; } catch { console.log('The connection dropped. Trying again...'); } }
+  if (!ok) throw new Error('Could not download ' + url); const b = fs.readFileSync(f);
   if (crypto.createHash(alg).update(b).digest('base64') !== want) throw new Error('The download was damaged or changed: ' + url);
-  const f = path.join(T, path.basename(url)); fs.writeFileSync(f, b); got.push(f); console.log('Downloaded and checked', path.basename(url));
+  got.push(f); console.log('Downloaded and checked', path.basename(url));
 }
 const el = path.join(T, 'electron'); fs.mkdirSync(el); if (WIN) execFileSync(tar, ['-xf', got[0], '-C', el]); else execFileSync('unzip', ['-qo', got[0], '-d', el]);
 for (const [i, n] of [[1, 'resedit'], [2, 'pe-library']]) { const d = path.join(T, 'node_modules', n); fs.mkdirSync(d, { recursive: true }); execFileSync(tar, ['-xzf', got[i], '-C', d, '--strip-components=1']); }
