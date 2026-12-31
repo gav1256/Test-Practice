@@ -6,6 +6,7 @@ A one-file web app (`index.html`) for making, taking and grading practice tests.
 - **Edit** any question, answer, rubric or point value.
 - **Take it** on a bubble answer sheet with choices A to E.
 - **Grade it.** Multiple choice is scored at once. Short answers are graded by Claude on your own subscription, by ChatGPT on your own plan through the connector below, by ChatGPT or Gemini through copy and paste, or by you.
+- **Classes and subjects.** Keep several classes, each with its own subjects, files, notebooks and tests. See your score in each one and why: weakest topics, the most common kind of mistake, and the reason behind each wrong answer. A whole-class test files each question under its own subject.
 - **Study plan.** Every question has a topic. The plan shows which topics are known, almost there, weak or not tested yet, and builds the next test from that: mostly weak spots, then gaps, then a re-check of what you know.
 - **Results when you want them.** Check each answer as you go, or see everything at the end.
 - **Print and check photos.** Save a test as a PDF, fill it in by hand, then add photos or a scan. Claude or ChatGPT reads the bubbles and handwriting, you correct any misreads, and it is graded like any other test. Photos are not saved by the app.
@@ -67,4 +68,4 @@ TOPIC: Short topic name
 END: 2
 ```
 
-The number on the `END` line lets the app notice when a test was cut off. A `.zip`, `.docx`, `.md` or `.json` holding the same content also loads.
+In a test that covers a whole class, write the topic as `TOPIC: Subject > Topic`. The number on the `END` line lets the app notice when a test was cut off. A `.zip`, `.docx`, `.md` or `.json` holding the same content also loads.
